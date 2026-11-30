@@ -61,10 +61,4 @@ rule orthofinder_run:
         directory("results/orthofinder/proteomes/OrthoFinder")
     conda: "../envs/orthofinder.yaml"
     shell:
-        """
-        orthofinder -f results/orthofinder/proteomes \\
-            -t {threads} \\
-            -a {threads} \\
-            -S diamond \\
-            -og 
-        """
+        "orthofinder -f results/orthofinder/proteomes -t {threads} -a {threads}"
