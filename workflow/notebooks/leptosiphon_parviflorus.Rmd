@@ -2571,3 +2571,123 @@ ggVennDiagram(x, label_size = 0, edge_size = 0) +
 
   ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
  ``` 
+
+# Pink/white haplotype mixture in the pink pools
+
+```{r pink_white_haplotype_fraction}
+# Estimate the fraction of white haplotypes carried by the pink pools.
+#
+# Logic: at a site where every white pool is fixed for the ALT allele (ALT is
+# the hap2 allele of the hap2_vs_hap1 call), every chromosome sampled from a
+# white plant carries ALT. A pink pool is a mixture of pink and white
+# haplotypes, so AF(ALT) in that pool is the fraction of its chromosomes that
+# are the white haplotype -- no genotype calling needed.
+#
+# Source: the per-pool grenedalf filtered frequency tables. They are small and
+# already cut to hap1_scaffold_25:10.96-12.05 Mb with AF > 0.02 and depth >= 10.
+# The raw tables are tens of GB per pool and are deliberately not read here:
+# they would only add sites fixed for the REF allele, which matters only if
+# the white haplotype turns out to be REF (see the note at the end).
+
+pw_pink  <- c("1", "3", "5", "7")   # group P in samples.tsv
+pw_white <- c("2", "4", "6", "8")   # group W
+pw_fix   <- 0.98                    # "fixed" in a pool-seq sample
+pw_chrom <- "hap1_scaffold_25"
+pw_start <- 10960000L
+pw_end   <- 12050000L
+
+read_pool_af <- function(pid) {
+  f <- sprintf("../results/vg/hap2_vs_hap1/%s/grenedalf_results_frequency_filtered.csv", pid)
+  if (!file.exists(f)) stop("missing grenedalf table: ", f)
+  x <- fread(f, header = FALSE,
+             col.names = c("chrom", "pos", "ref", "alt",
+                           "ref_cnt", "alt_cnt", "depth", "af"))
+  x <- x[chrom == pw_chrom & pos >= pw_start & pos <= pw_end]
+  x[, pool := pid]
+  x
+}
+
+pw_af <- rbindlist(lapply(c(pw_pink, pw_white), read_pool_af))
+stopifnot(nrow(pw_af) > 0)
+
+# wide AF matrix: one row per site, one column per pool. NA means the site is
+# absent from that pool's table, i.e. AF <= 0.02 or depth < 10 there.
+pw_wide <- dcast(pw_af, chrom + pos + ref + alt ~ pool,
+                 value.var = "af", fun.aggregate = mean)
+for (p in c(pw_pink, pw_white)) if (!p %in% names(pw_wide)) pw_wide[, (p) := NA_real_]
+
+W <- as.matrix(pw_wide[, ..pw_white])
+P <- as.matrix(pw_wide[, ..pw_pink])
+
+pw_wide[, white_fixed_alt := rowSums(!is.na(W) & W >= pw_fix) == length(pw_white)]
+pw_wide[, pink_mean_af    := rowMeans(P, na.rm = TRUE)]
+
+# markers that are ALT-fixed in the pink pools as well do not distinguish the
+# two haplotypes; they would push the estimate toward 1, so they are reported
+# via frac_gt_0.9 rather than silently kept
+pw_wide[, differentiating := white_fixed_alt &
+          (is.na(pink_mean_af) | pink_mean_af < 0.9)]
+
+cat(sprintf(
+  "sites in region: %d\n  white ALT-fixed: %d\n  of which differentiating: %d\n",
+  nrow(pw_wide), sum(pw_wide$white_fixed_alt), sum(pw_wide$differentiating)
+))
+
+# per-pool estimate. mean_present  : mean AF over markers present in that pool
+#                  mean_absent0  : absent sites counted as 0 (lower-bound-ish)
+#                  mean_diff_only: restricted to differentiating markers
+pw_est <- rbindlist(lapply(pw_pink, function(p) {
+  v  <- pw_wide[white_fixed_alt == TRUE, get(p)]
+  vd <- pw_wide[differentiating == TRUE, get(p)]
+  data.table(
+    pool           = p,
+    n_markers      = length(v),
+    n_present      = sum(!is.na(v)),
+    mean_present   = if (length(v))  mean(v, na.rm = TRUE) else NA_real_,
+    mean_absent0   = if (length(v))  mean(ifelse(is.na(v), 0, v)) else NA_real_,
+    mean_diff_only = if (length(vd)) mean(vd, na.rm = TRUE) else NA_real_,
+    median_present = if (length(v))  median(v, na.rm = TRUE) else NA_real_,
+    frac_gt_0.9    = if (length(v))  mean(ifelse(is.na(v), 0, v) > 0.9) else NA_real_
+  )
+}))
+print(pw_est)
+
+pw_out_dir <- paste0("../../results/by-date/", today)
+dir.create(pw_out_dir, showWarnings = FALSE, recursive = TRUE)
+fwrite(pw_est, file.path(pw_out_dir, "pink_white_haplotype_fraction.tsv"), sep = "\t")
+
+# the distribution is the diagnostic: a single white haplotype gives a spike
+# at the true fraction; several white haplotypes, or markers that are really
+# individual heterozygosity, give a smear
+pw_long <- melt(pw_wide[white_fixed_alt == TRUE, c("pos", pw_pink), with = FALSE],
+                id.vars = "pos", variable.name = "pool", value.name = "af")
+pw_long[, af := ifelse(is.na(af), 0, af)]
+
+p_pw <- ggplot(pw_long, aes(x = af, fill = pool)) +
+  geom_histogram(binwidth = 0.02, boundary = 0, colour = NA, alpha = 0.85) +
+  facet_wrap(~ pool, ncol = 2) +
+  scale_fill_brewer(palette = "Reds", guide = "none") +
+  labs(x = "AF of the white (ALT) allele at white-fixed markers",
+       y = "markers",
+       title = "White-haplotype fraction in the pink pools",
+       subtitle = sprintf("%s:%s-%s, %d white-fixed markers",
+                          pw_chrom, format(pw_start, big.mark = ","),
+                          format(pw_end, big.mark = ","),
+                          sum(pw_wide$white_fixed_alt)))
+print(p_pw)
+
+ggsave(file.path(pw_out_dir, "pink_white_haplotype_fraction.pdf"),
+       p_pw, width = 7, height = 5)
+```
+
+# Note on orientation and the REF-fixed case
+
+The estimate above assumes the white haplotype carries the VCF ALT allele. Two
+checks settle it: `white_fixed_alt` should be large, and the histograms should
+show a spike rather than a pile-up at 1. If almost no site reaches AF >= 0.98
+in the white pools, the white haplotype is the REF allele instead, and REF-fixed
+sites are absent from the filtered tables by construction (AF <= 0.02 is
+dropped). Recovering them needs one streaming pass per pool over the raw
+`grenedalf_results_frequency.csv` (~80 GB each), cached as a region extract;
+that is a workflow rule, not a notebook step.
+
