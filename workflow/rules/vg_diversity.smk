@@ -340,8 +340,8 @@ rule grenedalf_frequency:
     input:
         bam="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam",
         bai="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam.bai",
-        #bed="results/degenotate/{backbone}/degeneracy-{site}-sites.bed",
-        dict="results/vg/{backbone}_prefixed.dict"
+        dict="results/vg/{backbone}_prefixed.dict",
+        fasta="results/vg/{backbone}_prefixed.fasta"
     output:
         fst="results/vg/{variant}_vs_{backbone}/{ID}/grenedalf_results_frequency.csv",
     conda: "../envs/grenedalf.yaml"
@@ -359,6 +359,7 @@ rule grenedalf_frequency:
             --write-sample-alt-freq \\
             --write-invariants \\
             --reference-genome-dict {input.dict} \\
+            --reference-genome-fasta {input.fasta} \\
             --out-dir $(dirname {output.fst}) \\
             --file-prefix grenedalf_results_ \\
             --sam-min-map-qual {params.min_map_qual} \\
