@@ -2340,6 +2340,35 @@ print(boot_depth)
 
 ```
 
+# Dn/Ds - manual method
+
+```{r}
+dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results/DnDs.txt") |>
+  filter(dS > 0.01, dS < 1) |>
+  mutate(gene = gsub("ingroup.", "", inseq))
+
+panther_hits <- panther_hap1 |>
+  filter(full.evalue < 1e-50) |>
+  select(gene, PANTHER.family) |>
+  distinct()
+
+dnds <- dnds |> left_join(panther_hits, by = "gene")
+
+ggplot(dnds, aes(x = dS, y = dN, color = if_else(PANTHER.family == "PTHR10641", T, F))) +
+  geom_point() +
+  geom_abline(slope = 1, intercept = 0) +
+  labs(x = "dS", y = "dN", color = "R2R3 MYB?")
+
+pos_genes <- dnds |>
+  filter(dN/dS > 1) |>
+  select(gene) |>
+  distinct()
+
+fish_tab <- table(dnds$`dN/dS` > 1, dnds$PANTHER.family == "PTHR19446")
+
+fisher.test(fish_tab)
+```
+
 # McDonald-Kreitman tests
 
 Standard MK per gene: Dn/Ds from codon alignments of 1:1 orthologs
@@ -2570,11 +2599,12 @@ ggVennDiagram(x, label_size = 0, edge_size = 0) +
   scale_color_manual(values = rep("black", length(x)))
 
   ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
- ``` 
+``` 
+
 
 # Pink/white haplotype mixture in the pink pools
 
-```{r pink_white_haplotype_fraction}
+```{r, pink_white_haplotype_fraction}
 # Estimate the fraction of white haplotypes carried by the pink pools.
 #
 # Logic: at a site where every white pool is fixed for the ALT allele (ALT is

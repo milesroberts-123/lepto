@@ -340,15 +340,16 @@ rule grenedalf_frequency:
     input:
         bam="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam",
         bai="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam.bai",
-        #bed="results/degenotate/{backbone}/degeneracy-{site}-sites.bed",
-        dict="results/vg/{backbone}_prefixed.dict"
+        bed="results/degenotate/{backbone}/degeneracy-cds-sites.bed",
+        #dict="results/vg/{backbone}_prefixed.dict",
+        fasta="results/vg/{backbone}_prefixed.fasta"
     output:
-        fst="results/vg/{variant}_vs_{backbone}/{ID}/grenedalf_results_frequency.csv",
+        "results/vg/{variant}_vs_{backbone}/{ID}/grenedalf_results_frequency.csv",
     conda: "../envs/grenedalf.yaml"
     params:
-        window_width=config["grenedalf_window_width"],
-        window_average_policy=config["grenedalf_window_average_policy"],
+        filter_sample_min_read_depth=config["grenedalf_filter_sample_min_read_depth"],
         filter_sample_min_count=config["grenedalf_filter_sample_min_count"],
+        filter_total_snp_min_count=config["grenedalf_filter_total_snp_min_count"],
         min_map_qual=config["grenedalf_min_map_qual"],
         min_base_qual=config["grenedalf_min_base_qual"]
     shell:
@@ -358,8 +359,9 @@ rule grenedalf_frequency:
             --write-sample-read-depth \\
             --write-sample-alt-freq \\
             --write-invariants \\
-            --reference-genome-dict {input.dict} \\
-            --out-dir $(dirname {output.fst}) \\
+            --filter-region-bed {input.bed} \\
+            --reference-genome-fasta {input.fasta} \\
+            --out-dir $(dirname {output}) \\
             --file-prefix grenedalf_results_ \\
             --sam-min-map-qual {params.min_map_qual} \\
             --sam-min-base-qual {params.min_base_qual} \\

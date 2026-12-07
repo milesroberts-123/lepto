@@ -158,8 +158,8 @@ include: "rules/mk.smk"
 
 rule vigs_all:
     input:
-        expand("results/vigs/match_list_{k}.txt",k=config["vigs_k"]),
-        #expand("results/vigs/mummer_{k}.tsv",k=config["vigs_k"]),
+        expand("results/vigs/match_list_{k}_{target}.txt",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/mummer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
         #"results/vigs/kmers_mapped.bam",
         #"results/vigs/kmers_mapped.bam.bai"
 
