@@ -341,7 +341,6 @@ rule grenedalf_frequency:
         bam="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam",
         bai="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam.bai",
         bed="results/degenotate/{backbone}/degeneracy-cds-sites.bed",
-        #dict="results/vg/{backbone}_prefixed.dict",
         fasta="results/vg/{backbone}_prefixed.fasta"
     output:
         "results/vg/{variant}_vs_{backbone}/{ID}/grenedalf_results_frequency.csv",
@@ -361,7 +360,7 @@ rule grenedalf_frequency:
             --write-invariants \\
             --filter-region-bed {input.bed} \\
             --reference-genome-fasta {input.fasta} \\
-            --out-dir $(dirname {output}) \\
+            --out-dir $(dirname {output.fst}) \\
             --file-prefix grenedalf_results_ \\
             --sam-min-map-qual {params.min_map_qual} \\
             --sam-min-base-qual {params.min_base_qual} \\
