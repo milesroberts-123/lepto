@@ -8,6 +8,13 @@
 # targets, stretch assembly) happens outside the workflow.
 
 
+# The target list drives both the filename label and the rule parameters.
+# Build the label from the list elements, not str(list): str(["a"]) gives
+# "['a']", which never matches the names expand() produces in vigs_all.
+vigs_targets = config["VIGS_TARGET_TRANSCRIPTS"]
+vigs_label = "_".join(str(t) for t in vigs_targets)
+
+
 rule vigs_target:
     # Isolate the chosen target records by exact record ID (seqkit grep
     # matches whole IDs, not substrings). Fails loudly if the target
@@ -23,7 +30,7 @@ rule vigs_target:
     params:
         # Space-joined so a multi-target list stays on one shell line;
         # printf '%s\n' expands it to one ID per line again.
-        ids=lambda wc: " ".join(config["vigs_target_transcripts"])
+        ids=lambda wc: " ".join(vigs_targets)
     shell:
         """
         mkdir -p results/vigs logs/vigs
@@ -86,7 +93,7 @@ rule vigs_locate:
         trans=config["vigs_transcriptome_fasta"],
         kmers="results/vigs/kmers.fasta"
     output:
-        "results/vigs/match_list_" + str(config["vigs_k"]) + "_" + str(config["VIGS_TARGET_TRANSCRIPTS"]) + ".txt"
+        "results/vigs/match_list_" + str(config["vigs_k"]) + "_" + vigs_label + ".txt"
     conda: "../envs/vigs.yaml"
     shell:
         "seqkit locate --threads {threads} -f {input.kmers} {input.trans} > {output}"
@@ -103,7 +110,7 @@ rule vigs_mummer:
         trans=config["vigs_transcriptome_fasta"],
         target="results/vigs/target.fasta"
     output:
-        "results/vigs/mummer_" + str(config["vigs_k"]) + "_" + str(config["VIGS_TARGET_TRANSCRIPTS"]) + ".tsv"
+        "results/vigs/mummer_" + str(config["vigs_k"]) + "_" + vigs_label + ".tsv"
     conda: "../envs/vigs.yaml"
     params:
         k=config["vigs_k"]
