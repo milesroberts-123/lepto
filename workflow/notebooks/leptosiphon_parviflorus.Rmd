@@ -2988,7 +2988,8 @@ expr_long[, library := factor(library, levels = expr[order(tissue, color), libra
 
 p_expr <- ggplot(expr_long, aes(x = library, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  facet_grid(~ tissue, scales = "free_x", space = "free_x") +
+  facet_grid(color ~ tissue, scales = "free_x", space = "free_x",
+             labeller = labeller(color = c(P = "pink", W = "white"))) +
   scale_fill_gradient(low = "white", high = "#C2185B", name = "log2(TPM+1)") +
   labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
   pub_theme +
