@@ -2817,28 +2817,38 @@ gff_loci[, gene := sub(".*ID=([^;]+).*", "\\1", attrs)]
 
 ## ---- A: intervals on scaffold_25 ----------------------------------------
 
+gff_loci[, mid := (start + end) / 2][order(mid)]
+
+## zoom to the k-mer interval cluster (with 0.2 Mb shoulders); loci outside
+## the window are dropped and reported rather than squashing the axis
+zoom <- c(min(pbed25$start), max(pbed25$end)) + c(-2e5, 2e5)
+gff_loci_win <- gff_loci[mid >= zoom[1] & mid <= zoom[2]]
+if (nrow(gff_loci_win) < nrow(gff_loci))
+  message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
+          " loci outside the zoom window")
+gff_loci_win[, lab_y := if (.N > 1) rep(c(-0.30, -0.70), length.out = .N) else -0.30]
+
 p_a <- ggplot() +
-  geom_segment(aes(x = 0, xend = scaf25_len, y = 0, yend = 0),
-               linewidth = 0.4, colour = "grey70") +
+  geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
+               linewidth = 0.5, colour = "grey75") +
   geom_segment(data = pbed25,
                aes(x = start, xend = end, y = 0, yend = 0),
-               linewidth = 1.2, colour = "#C2185B") +
-  geom_segment(data = gff_loci,
-               aes(x = start, xend = end, y = -0.35, yend = -0.35),
-               linewidth = 2.2, colour = "black") +
-  geom_text(data = gff_loci[, .(x = (start + end) / 2, gene)],
-            aes(x = x, y = -0.62, label = gene),
-            angle = 45, hjust = 1, size = 2.2, inherit.aes = FALSE) +
+               linewidth = 1.6, colour = "#C2185B") +
+  geom_point(data = gff_loci_win, aes(x = mid, y = 0),
+             shape = 25, size = 1.6, fill = "black", colour = "black") +
+  geom_segment(data = gff_loci_win,
+               aes(x = mid, xend = mid, y = -0.05, yend = lab_y + 0.12),
+               linewidth = 0.2, colour = "grey40") +
+  geom_text(data = gff_loci_win,
+            aes(x = mid, y = lab_y, label = gene),
+            hjust = 0.5, size = 1.9, inherit.aes = FALSE) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
-                     limits = c(0, scaf25_len)) +
-  coord_cartesian(ylim = c(-1.15, 0.35), clip = "off") +
-  labs(x = "hap1_scaffold_25 (Mb)", y = NULL,
-       subtitle = sprintf("%d pink-specific k-mer intervals", nrow(pbed25))) +
+                     limits = zoom, expand = c(0, 0)) +
+  coord_cartesian(ylim = c(-0.9, 0.25), clip = "off") +
+  labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
-  theme(plot.subtitle = element_text(size = 6, hjust = 0),
-        axis.text.x = element_text(size = 5),
+  theme(axis.text.x = element_text(size = 5),
         axis.title.x = element_text(size = 6),
-        panel.grid.minor.x = element_blank(),
         axis.line.x = element_line(linewidth = 0.25),
         plot.margin = margin(1, 2, 1, 2))
 
@@ -2865,7 +2875,7 @@ div0 <- rbindlist(lapply(pools_b, read_div, site = "zero", wl = wl))
 scan <- merge(div4[, .(start, end, pool, pi4 = theta_pi, tajD = tajimas_d)],
               div0[, .(start, end, pool, pi0 = theta_pi)],
               by = c("start", "end", "pool"))
-scan[, ratio := pi4 / pi0]
+scan[, ratio := fifelse(pi0 > 0, pi4 / pi0, NA_real_)][ratio > 20, ratio := NA_real_]
 
 fst_b <- fread(sprintf(
   "../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_interval_w%d_s0_fst.csv", wl))
@@ -2896,7 +2906,8 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   theme(strip.text = element_text(size = 5, margin = margin(0, 0, 0, 0)),
         axis.text = element_text(size = 5),
         axis.title = element_text(size = 6),
-        legend.position = c(0.8, 0.04), legend.direction = "horizontal",
+        legend.position = "top", legend.direction = "horizontal",
+        legend.margin = margin(0, 0, 0, 0),
         legend.text = element_text(size = 4), legend.key.size = unit(2, "mm"),
         panel.spacing = unit(0.6, "mm"))
 
@@ -2920,6 +2931,8 @@ if (length(ai) > 1) {
   nd <- getMRCA(tr, tr$tip.label[ai])
   if (!is.null(nd) && nd > Ntip(tr)) tr <- root(tr, node = nd, resolve.root = TRUE)
 }
+## cladogram: uniform edges, so tips and labels line up cleanly at 61 mm
+tr <- compute.brlen(tr, method = 1)
 tr <- ladderize(tr)
 
 phylo_segments <- function(tr) {
@@ -2944,22 +2957,22 @@ phylo_segments <- function(tr) {
 seg <- phylo_segments(tr)
 seg$tips$x <- seg$max_x * 1.02
 seg$tips$clade <- sub("\\..*", "", seg$tips$label)
+seg$tips$short <- sub("\\.(t1|[0-9]+)$", "", sub("^[a-z]+[_.]", "", seg$tips$label))
 
 p_tree <- ggplot() +
   geom_segment(data = seg$horiz, aes(x, xend = xend, y = y, yend = yend),
                linewidth = 0.25) +
   geom_segment(data = seg$vert, aes(x, xend = xend, y = y, yend = yend),
                linewidth = 0.25) +
-  geom_text(data = seg$tips, aes(x = x, y = y, label = sub("\\..*", "", label),
+  geom_text(data = seg$tips, aes(x = x, y = y, label = short,
                                  colour = clade),
-            hjust = 0, size = 1.7, show.legend = FALSE) +
+            hjust = 0, size = 2, show.legend = FALSE) +
   scale_colour_manual(values = c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
                                  hap2 = "#7570B3", linanthus = "#E7298A")) +
   scale_x_continuous(expand = expansion(mult = c(0, 0.35))) +
-  labs(subtitle = "OG0000978 (MYB)") +
+  labs(x = NULL, y = NULL) +
   theme_void(base_size = 7) +
-  theme(plot.subtitle = element_text(size = 6, hjust = 0),
-        plot.margin = margin(1, 1, 1, 1))
+  theme(plot.margin = margin(1, 1, 1, 1))
 
 ## ---- D: expression heatmap ----------------------------------------------
 
