@@ -3292,10 +3292,10 @@ invisible(dev.off())
 cat("wrote", fig2_file, "\n")
 ```
 
-```{r range_map, fig.height=2.8, fig.width=3.5}
+```{r range_map}
 ## ---- range map -----------------------------------------------------------
-## GBIF research-grade occurrences over US/Mexico state boundaries.
-## Occurrences are cached so a knit does not re-query GBIF.
+## GBIF occurrences over US state and Mexico outlines. Uses the maps package
+## (plain polygons, no GDAL/GEOS) and caches the occurrence pull.
 
 occ_cache <- "../../results/by-date/range_map/leptosiphon_parviflorus_gbif.rds"
 dir.create(dirname(occ_cache), showWarnings = FALSE, recursive = TRUE)
@@ -3306,43 +3306,44 @@ if (!file.exists(occ_cache) && requireNamespace("rgbif", quietly = TRUE)) {
                              limit = 5000), silent = TRUE)
   if (!inherits(hit, "try-error") && !is.null(hit$data) && nrow(hit$data)) {
     keep <- intersect(c("decimalLongitude", "decimalLatitude", "year",
-                        "stateProvince", "basisOfRecord", "occurrenceStatus"),
+                        "stateProvince", "basisOfRecord"),
                       names(hit$data))
     saveRDS(as.data.frame(hit$data)[, keep, drop = FALSE], occ_cache)
   }
 }
 
 occ <- if (file.exists(occ_cache)) as.data.table(readRDS(occ_cache)) else NULL
-geo_ok <- requireNamespace("sf", quietly = TRUE) &&
-          requireNamespace("rnaturalearth", quietly = TRUE)
+win <- list(x = c(-125, -108), y = c(28, 42.5))
 
-if (!geo_ok) {
+if (!requireNamespace("maps", quietly = TRUE)) {
   p_range <- ggplot() + theme_void() +
-    annotate("text", x = 0, y = 0, size = 2.2,
-             label = "range map needs sf + rnaturalearth")
+    annotate("text", x = 0, y = 0, size = 2.2, label = "range map needs the maps package")
 } else {
-  states <- rnaturalearth::ne_states(
-    country = c("United States of America", "Mexico"), returnclass = "sf")
-  win <- suppressWarnings(sf::st_crop(
-    states, xmin = -125, xmax = -108, ymin = 28, ymax = 42.5))
+  us_st <- as.data.table(ggplot2::map_data("state"))
+  mx <- as.data.table(ggplot2::map_data("world", region = "Mexico"))
+  us_st <- us_st[between(long, win$x[1], win$x[2]) & between(lat, win$y[1], win$y[2])]
+  mx <- mx[between(long, win$x[1], win$x[2]) & between(lat, win$y[1], win$y[2])]
 
   p_range <- ggplot() +
-    geom_sf(data = win, fill = "grey94", colour = "grey72",
-            linewidth = 0.12, inherit.aes = FALSE)
+    geom_polygon(data = mx, aes(long, lat, group = group),
+                 fill = "grey94", colour = "grey72", linewidth = 0.12) +
+    geom_polygon(data = us_st, aes(long, lat, group = group),
+                 fill = "grey94", colour = "grey72", linewidth = 0.12)
 
   if (!is.null(occ) && nrow(occ) > 0) {
-    occ_use <- occ[data.table::between(decimalLongitude, -125, -108) &
-                   data.table::between(decimalLatitude, 28, 42.5)]
+    occ_use <- occ[between(decimalLongitude, win$x[1], win$x[2]) &
+                   between(decimalLatitude, win$y[1], win$y[2])]
     if (nrow(occ_use) > 0) {
       p_range <- p_range +
         geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
-                   colour = "#C2185B", size = 0.4, alpha = 0.45)
+                   inherit.aes = FALSE, colour = "#C2185B", size = 0.4, alpha = 0.45)
     }
   }
 
   p_range <- p_range +
-    coord_sf(xlim = c(-125, -108), ylim = c(28, 42.5), expand = FALSE) +
-    labs(subtitle = "Leptosiphon parviflorus occurrences") +
+    coord_cartesian(xlim = win$x, ylim = win$y, expand = FALSE) +
+    labs(subtitle = sprintf("Leptosiphon parviflorus (n = %s)",
+                            format(nrow(occ), big.mark = ","))) +
     theme_void(base_size = 7) +
     theme(plot.subtitle = element_text(size = 6, hjust = 0),
           plot.margin = margin(1, 1, 1, 1, "mm"))
