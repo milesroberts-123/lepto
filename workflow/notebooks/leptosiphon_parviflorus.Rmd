@@ -2919,7 +2919,10 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
 # re-implementing phylogram geometry; equal edge lengths make it a cladogram
 # so tips and labels line up.
 
-tree_file <- "../results/main_figures/OG0000978_fasttree.nwk"
+## prefer the 19-taxon tree that restores hap1.g166640, the tandem
+## duplicate dropped by the expression filter
+tree_file <- "../results/main_figures/OG0000978_with_g166640.nwk"
+if (!file.exists(tree_file)) tree_file <- "../results/main_figures/OG0000978_fasttree.nwk"
 if (file.exists(tree_file)) {
   tr <- read.tree(tree_file)
 } else {
