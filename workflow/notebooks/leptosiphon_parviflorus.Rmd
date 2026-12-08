@@ -3381,13 +3381,15 @@ cat("wrote", fig3_file, "\n")
 ## GBIF occurrences over US state and Mexico outlines. Uses the maps package
 ## (plain polygons, no GDAL/GEOS) and caches the occurrence pull.
 
-occ_cache <- "../../results/by-date/range_map/leptosiphon_parviflorus_gbif.rds"
+occ_cache <- "../../results/by-date/range_map/leptosiphon_parviflorus_gbif_all.rds"
 dir.create(dirname(occ_cache), showWarnings = FALSE, recursive = TRUE)
 
 if (!file.exists(occ_cache) && requireNamespace("rgbif", quietly = TRUE)) {
-  hit <- try(rgbif::occ_data(scientificName = "Leptosiphon parviflorus",
-                             hasCoordinate = TRUE, hasGeospatialIssue = FALSE,
-                             limit = 5000), silent = TRUE)
+  ## occ_search pages internally, so this pulls essentially the whole
+  ## research-grade set rather than a single capped page
+  hit <- try(rgbif::occ_search(scientificName = "Leptosiphon parviflorus",
+                               hasCoordinate = TRUE, hasGeospatialIssue = FALSE,
+                               limit = 100000), silent = TRUE)
   if (!inherits(hit, "try-error") && !is.null(hit$data) && nrow(hit$data)) {
     keep <- intersect(c("decimalLongitude", "decimalLatitude", "year",
                         "stateProvince", "basisOfRecord"),
@@ -3424,9 +3426,21 @@ if (!requireNamespace("maps", quietly = TRUE)) {
                                              decimalLongitude, decimalLatitude))]
     n_occ <- nrow(occ_use)
     if (nrow(occ_use) > 0) {
-      p_range <- p_range +
-        geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
-                   inherit.aes = FALSE, colour = "#C2185B", size = 0.4, alpha = 0.45)
+      ## with tens of thousands of records the points overplot into a blob,
+      ## so switch to a binned density surface
+      if (nrow(occ_use) > 3000) {
+        p_range <- p_range +
+          geom_bin2d(data = occ_use,
+                     aes(decimalLongitude, decimalLatitude, fill = after_stat(count)),
+                     binwidth = c(0.2, 0.2), alpha = 0.9, inherit.aes = FALSE) +
+          scale_fill_gradient(low = "#FBE4EC", high = "#8B0033",
+                              name = "records", trans = "sqrt")
+      } else {
+        p_range <- p_range +
+          geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
+                     inherit.aes = FALSE, colour = "#C2185B",
+                     size = 0.4, alpha = 0.45)
+      }
     }
   }
 
