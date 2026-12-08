@@ -2893,7 +2893,7 @@ scan_long <- rbind(
 )
 scan_long[, metric := factor(metric,
   levels = c("pi4", "ratio", "tajD", "Fst"),
-  labels = c("pi4", "pi4/pi0", "Tajima's D", "Fst (1 vs 2)"))]
+  labels = c("\u03c04", "\u03c00/\u03c04", "Tajima's D", "Fst (1 vs 2)"))]
 
 kmer_lo <- min(pbed25$start)
 kmer_hi <- max(pbed25$end)
