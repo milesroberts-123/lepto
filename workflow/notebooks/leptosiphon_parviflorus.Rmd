@@ -3215,6 +3215,9 @@ if (is.null(ld_bin)) {
 ## ---- F: dN/dS vs Pn/Ps --------------------------------------------------
 
 dnds <- fread("../results/mk/dnds.tsv")
+## codeml's omega is sometimes left empty; fall back to dN/dS so the panel
+## does not silently disappear when only that column is missing
+dnds[, omega_use := fifelse(!is.na(omega) & omega > 0, omega, dN / dS)]
 mk <- fread("../results/mk/mk_stats_pooled.tsv")
 pn_col <- grep("^pn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
 ps_col <- grep("^ps$", names(mk), ignore.case = TRUE, value = TRUE)[1]
@@ -3223,9 +3226,9 @@ mk_f <- mk[, .(gene,
                Pn = as.numeric(get(pn_col)),
                Ps = as.numeric(get(ps_col)),
                alpha)]
-mk_f <- merge(mk_f, dnds[, .(gene, omega)], by = "gene")
-mk_f <- mk_f[is.finite(omega), .(omega, ratio = Pn / Ps, alpha)][
-  is.finite(ratio) & ratio > 0 & omega > 0]
+mk_f <- merge(mk_f, dnds[, .(gene, omega = omega_use)], by = "gene")
+mk_f <- mk_f[is.finite(omega) & omega > 0,
+             .(omega, ratio = Pn / Ps, alpha)][is.finite(ratio) & ratio > 0]
 
 p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
   geom_point(size = 0.4, alpha = 0.35, stroke = 0) +
