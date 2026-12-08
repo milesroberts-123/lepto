@@ -2821,7 +2821,7 @@ gff_loci[, mid := (start + end) / 2][order(mid)]
 
 ## zoom to the k-mer interval cluster (with 0.2 Mb shoulders); loci outside
 ## the window are dropped and reported rather than squashing the axis
-zoom <- c(min(pbed25$start), max(pbed25$end)) + c(-2e5, 2e5)
+zoom <- c(min(pbed25$start), max(pbed25$end)) + c(-5e4, 5e4)
 gff_loci_win <- gff_loci[mid >= zoom[1] & mid <= zoom[2]]
 if (nrow(gff_loci_win) < nrow(gff_loci))
   message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
@@ -2891,9 +2891,12 @@ scan_long[, metric := factor(metric,
   levels = c("pi4", "ratio", "tajD", "Fst"),
   labels = c("pi4", "pi4/pi0", "Tajima's D", "Fst (1 vs 2)"))]
 
+kmer_lo <- min(pbed25$start)
+kmer_hi <- max(pbed25$end)
+
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
-  geom_vline(data = pbed25, aes(xintercept = (start + end) / 2),
-             inherit.aes = FALSE, colour = "#C2185B", alpha = 0.18, linewidth = 0.2) +
+  geom_vline(xintercept = c(kmer_lo, kmer_hi),
+             colour = "#C2185B", linetype = 2, linewidth = 0.35) +
   geom_point(size = 0.25, alpha = 0.35, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
@@ -2967,19 +2970,20 @@ expr_long <- melt(expr, id.vars = c("library", "tissue", "genotype", "color", "r
 expr_long[, gene := sub("^hap1\\.", "", sub("\\.t1$", "", gene))]
 expr_long[, tpm := as.numeric(tpm)]
 expr_long[, lg := log2(tpm + 1)]
-expr_long[, library := factor(library, levels = expr[order(tissue, color), library])]
+expr_long[, lab := paste0(library, " ", color, "\n", tissue)]
+expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
+lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", "#C2185B", "grey40"))])
+lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
 
-p_expr <- ggplot(expr_long, aes(x = library, y = gene, fill = lg)) +
+p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  facet_grid(color ~ tissue, scales = "free_x", space = "free_x",
-             labeller = labeller(color = c(P = "pink", W = "white"))) +
   scale_fill_gradient(low = "white", high = "#C2185B", name = "log2(TPM+1)") +
   labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
   pub_theme +
-  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 3.2),
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 3.2,
+                                   colour = unname(lab_cols)),
         axis.ticks.x = element_line(linewidth = 0.2),
         axis.text.y = element_text(size = 5),
-        strip.text = element_text(size = 5),
         legend.position = "none",
         plot.subtitle = element_text(size = 6, hjust = 0))
 
