@@ -3140,14 +3140,14 @@ if (is.null(ld_bin)) {
 } else {
 ld_curve <- ld_bin %>%
   group_by(bin) %>%
-  summarise(n = sum(n), r2 = sum(n * mean_r2) / sum(n), .groups = "drop") %>%
+  summarise(n_tot = sum(n), r2 = sum(n * mean_r2) / sum(n), .groups = "drop") %>%
   mutate(d = bin * 100 + 50)
 
-ld_fit <- lm(r2 ~ log10(d), data = ld_curve, weights = n)
+ld_fit <- lm(r2 ~ log10(d), data = ld_curve, weights = n_tot)
 ld_curve$pred <- predict(ld_fit, newdata = ld_curve)
 
 p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
-  geom_point(aes(size = n), colour = "grey40", alpha = 0.7) +
+  geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
   geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
   scale_size_area(max_size = 1.6, guide = "none") +
@@ -3180,11 +3180,11 @@ if (is.null(ld_bin)) {
   } else {
     pi_win <- fread(f_pi)
     pi_col <- grep("theta_pi$", names(pi_win), value = TRUE)[1]
-    pi_win <- pi_win[, .(chrom, start, pooled_pi = get(pi_col))]
+    pi_win <- pi_win[, .(chrom, win_start = as.integer(start) - 1L,
+                         pooled_pi = get(pi_col))]
     win_ld <- as.data.table(win_ld)
-    win_ld[, start := as.integer(win_start)]
-    pi_ld2 <- merge(win_ld, pi_win[, .(chrom, start, pooled_pi)],
-                    by = c("chrom", "start"))
+    win_ld[, win_start := as.integer(win_start)]
+    pi_ld2 <- merge(win_ld, pi_win, by = c("chrom", "win_start"))
 
     if (nrow(pi_ld2) < 50) {
       p_e <- ggplot() + theme_void()
