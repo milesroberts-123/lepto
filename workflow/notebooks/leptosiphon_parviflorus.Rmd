@@ -2785,7 +2785,7 @@ grenedalf path is preferable in principle once `grenedalf_frequency` is given
 
 library(grid)
 
-fig2_dir <- file.path("../../results/by-date", today, "main_figures")
+fig2_dir <- file.path("../../results/by-date", today)
 dir.create(fig2_dir, showWarnings = FALSE, recursive = TRUE)
 
 pink_pools <- c("1", "3", "5", "7")
@@ -3053,7 +3053,7 @@ cat("wrote", fig2_file, "\n")
 # Panels read their inputs directly so this section does not depend on the
 # exploration chunks above having been run in order.
 
-fig3_dir <- file.path("../../results/by-date", today, "main_figures")
+fig3_dir <- file.path("../../results/by-date", today)
 dir.create(fig3_dir, showWarnings = FALSE, recursive = TRUE)
 
 pool_lab <- c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
