@@ -3088,14 +3088,24 @@ pi_df <- as.data.frame(pi_mat) %>%
          col = factor(col, levels = pool_lab)) %>%
   filter(as.integer(row) >= as.integer(col))
 
+## compact the lower triangle: row r holds r cells, each row shifted half a
+## cell further left so the apex sits centred and the base spans the panel
+pi_df <- pi_df %>%
+  mutate(r_i = as.integer(row), c_i = as.integer(col),
+         xi = c_i + (length(pool_lab) - r_i) / 2,
+         yi = length(pool_lab) + 1 - r_i)
+
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
-p_b <- ggplot(pi_df, aes(x = col, y = row, fill = pi)) +
-  geom_tile(colour = "white", linewidth = 0.3) +
+p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
+  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.3f", pi),
                 colour = pi > pi_cut), size = 1.45, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
   scale_fill_scico(palette = "lajolla", name = expression(pi[4]), direction = -1, begin = 0.25) +
-  scale_y_discrete(limits = rev(levels(pi_df$row))) +
+  scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
+                     expand = c(0, 0), position = "bottom") +
+  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
+                     labels = pool_lab, expand = c(0, 0)) +
   coord_fixed() +
   labs(subtitle = "4-fold diversity") +
   pub_theme +
@@ -3119,14 +3129,22 @@ fst_df <- fst_mat %>%
          col = factor(col, levels = pool_lab)) %>%
   filter(as.integer(fst) >= as.integer(col))
 
+fst_df <- fst_df %>%
+  mutate(r_i = as.integer(fst), c_i = as.integer(col),
+         xi = c_i + (length(pool_lab) - r_i) / 2,
+         yi = length(pool_lab) + 1 - r_i)
+
 fst_cut <- stats::quantile(fst_df$Fst, 0.55, na.rm = TRUE)
-p_c <- ggplot(fst_df, aes(x = col, y = fst, fill = Fst)) +
-  geom_tile(colour = "white", linewidth = 0.3) +
+p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
+  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.2f", Fst),
                 colour = Fst > fst_cut), size = 1.45, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
   scale_fill_scico(palette = "buda", name = "Fst", direction = -1, begin = 0.1) +
-  scale_y_discrete(limits = rev(levels(fst_df$fst))) +
+  scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
+                     expand = c(0, 0), position = "bottom") +
+  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
+                     labels = pool_lab, expand = c(0, 0)) +
   coord_fixed() +
   labs(subtitle = "4-fold Fst") +
   pub_theme +
@@ -3217,23 +3235,23 @@ if (is.null(ld_bin)) {
 
 ## ---- F: dN/dS vs Pn/Ps --------------------------------------------------
 
-dnds <- fread("../results/mk/dnds.tsv")
-## codeml's omega is sometimes left empty; fall back to dN/dS so the panel
-## does not silently disappear when only that column is missing
-if (!"omega" %in% names(dnds)) dnds[, omega := NA_real_]
-dnds[, omega := suppressWarnings(as.numeric(omega))]
-dnds[, omega_use := fifelse(is.finite(omega) & omega > 0, omega, dN / dS)]
+## dnds.tsv is mostly codeml_failed (dN/dS/omega all NA), so take the
+## divergence counts straight from the MK table, which has them populated
 mk <- fread("../results/mk/mk_stats_pooled.tsv")
 pn_col <- grep("^pn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
 ps_col <- grep("^ps$", names(mk), ignore.case = TRUE, value = TRUE)[1]
+dn_col <- grep("^dn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
+ds_col <- grep("^ds$", names(mk), ignore.case = TRUE, value = TRUE)[1]
 
 mk_f <- mk[, .(gene,
                Pn = as.numeric(get(pn_col)),
                Ps = as.numeric(get(ps_col)),
+               Dn = as.numeric(get(dn_col)),
+               Ds = as.numeric(get(ds_col)),
                alpha)]
-mk_f <- merge(mk_f, dnds[, .(gene, omega = omega_use)], by = "gene")
-mk_f <- mk_f[is.finite(omega) & omega > 0,
-             .(omega, ratio = Pn / Ps, alpha)][is.finite(ratio) & ratio > 0]
+mk_f[, omega := Dn / Ds]
+mk_f[, ratio := Pn / Ps]
+mk_f <- mk_f[is.finite(omega) & omega > 0 & is.finite(ratio) & ratio > 0]
 
 p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
   geom_point(size = 0.4, alpha = 0.35, stroke = 0) +
