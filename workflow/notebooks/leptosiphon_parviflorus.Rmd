@@ -42,6 +42,55 @@ theme_set(
       panel.grid.minor = element_blank()
     )
 )
+
+# --- publication figure sizing -------------------------------------------
+# Every exported figure is drawn at its final physical size, so Illustrator
+# can place it at 100% and font sizes / stroke widths stay as authored.
+# Widths come from a fixed canvas set; do not invent intermediate values.
+
+fig_w_single <- 89    # mm, one column
+fig_w_1p5    <- 140   # mm, 1.5 columns
+fig_w_double <- 183   # mm, two columns
+fig_h_max    <- 240   # mm, journal maximum
+
+# Base theme for export. All text sizes derive from base_size, so switching
+# size here resizes every label consistently. Use screen theme for working,
+# this one for anything that leaves the notebook.
+pub_theme <- theme_classic(base_size = 9) +
+  theme(
+    text = element_text(family = "Helvetica", colour = "black"),
+    axis.text = element_text(colour = "black", size = rel(0.9)),
+    strip.text = element_text(colour = "black", size = rel(0.95)),
+    legend.text = element_text(size = rel(0.9)),
+    legend.title = element_text(size = rel(0.95)),
+    plot.title = element_text(hjust = 0.5, size = rel(1)),
+    panel.grid.minor = element_blank(),
+    strip.background = element_blank()
+  )
+
+# Export helper: cairo_pdf for vector with embedded fonts, plus a 600 dpi
+# PNG for quick inspection. Both at width_mm x height_mm, never resized.
+# Appends one row per figure to the manifest so assembly is a checklist.
+save_fig <- function(plot, name, width_mm = fig_w_double,
+                     height_mm = fig_w_1p5, dir = NULL) {
+  if (is.null(dir)) dir <- file.path("../../results/by-date", today)
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  stem <- file.path(dir, name)
+
+  ggsave(paste0(stem, ".pdf"), plot + pub_theme,
+         width = width_mm, height = height_mm, units = "mm",
+         device = cairo_pdf, bg = "white")
+  ggsave(paste0(stem, ".png"), plot + pub_theme,
+         width = width_mm, height = height_mm, units = "mm",
+         dpi = 600, bg = "white")
+
+  manifest <- file.path(dir, "figure_manifest.tsv")
+  row <- data.frame(name = name, width_mm = width_mm, height_mm = height_mm,
+                    file = paste0(stem, ".pdf"), when = as.character(Sys.time()))
+  fwrite(row, manifest, sep = "\t", append = file.exists(manifest),
+         col.names = !file.exists(manifest))
+  invisible(stem)
+}
 ```
 
 # sift interproscan output
@@ -168,7 +217,7 @@ ggplot(subset(paf_plot, tname == "scaffold_25" & qname == "scaffold_2")) +
   theme_minimal() +
   theme(panel.grid.minor = element_blank())
 
-ggsave(paste0("../../results/by-date/", today, "/dotplot_hap2_scaffold2_vs_hap1_scaffold_25.pdf"), width = 6, height = 6)
+save_fig(last_plot(), "dotplot_hap2_scaffold2_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
 
 
 ```
@@ -215,7 +264,7 @@ ggplot(subset(paf_plot, tname == "scaffold_25" & tname != qname)) +
   theme_minimal() +
   theme(panel.grid.minor = element_blank())
 
-ggsave(paste0("../../results/by-date/", today, "/dotplot_hap2_scaffold2_vs_hap1_scaffold_25.pdf"), width = 6, height = 6)
+save_fig(last_plot(), "dotplot_hap2_scaffold2_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
 ```
 
 ## haplotype 1 and 2
@@ -304,7 +353,7 @@ ggplot(subset(paf_plot, tname == "scaffold_25")) +
   theme_minimal() +
   theme(panel.grid.minor = element_blank())
 
-ggsave(paste0("../../results/by-date/", today, "/dotplot_Phlox_drummondi_vs_hap1_scaffold_25.pdf"), width = 6, height = 6)
+save_fig(last_plot(), "dotplot_Phlox_drummondi_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
 
 ```
 
@@ -641,7 +690,7 @@ ggplot(div_wide %>% filter(chrom == "hap1_scaffold_25", sample == "1W", end %% 5
   labs(x = "Window midpoint (bp)", 
        y = "\u03c04/\u03c00")
 
-ggsave(paste0("../../results/by-date/", today, "/hap1_scaffold_25_piNpiS_scans_1W.pdf"), width = 7, height = 5, device = cairo_pdf)
+save_fig(last_plot(), "hap1_scaffold_25_piNpiS_scans_1W", width_mm = 140, height_mm = 100)
 
 #### plot statistics in all white pools vs all pink pools ####
 ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end > 10e6, end < 13e6),  aes(x = (start + end)/2, y = theta_pi)) +
@@ -654,7 +703,7 @@ ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end >
          y = "\u03c04") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
 
-ggsave(paste0("../../results/by-date/", today, "/hap1_scaffold_25_theta_pi_scans.pdf"), width = 6, height = 7, device = cairo_pdf)
+save_fig(last_plot(), "hap1_scaffold_25_theta_pi_scans", width_mm = 89, height_mm = 105)
 
 ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end >= 9e6, end <= 14e6),  aes(x = (start + end)/2, y = tajimas_d)) +
   facet_wrap(~sample, nrow= 4, ncol = 2) +
@@ -666,7 +715,7 @@ ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end >
          y = "Tajima's D") +
   theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
 
-ggsave(paste0("../../results/by-date/", today, "/hap1_scaffold_25_tajimas_d_scans.pdf"), width = 6, height = 7, device = cairo_pdf)
+save_fig(last_plot(), "hap1_scaffold_25_tajimas_d_scans", width_mm = 89, height_mm = 105)
 ```
 
 ### PBS (population branch statistic)
@@ -806,8 +855,7 @@ ggplot(pi_df, aes(x = col, y = row, fill = pi)) +
     axis.text.x = element_text(angle = 45, hjust = 1)
   )
 
-ggsave(paste0("../../results/by-date/", today, "/pi4_dxy4_heatmap.pdf"), device = cairo_pdf, width = 6, height = 6)
-ggsave(paste0("../../results/by-date/", today, "/pi4_dxy4_heatmap.png"), width = 6, height = 6)
+save_fig(last_plot(), "pi4_dxy4_heatmap", width_mm = 140, height_mm = 140)
 
 # fst matrix
 fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
@@ -836,8 +884,7 @@ ggplot(fst_df, aes(x = col, y = row, fill = Fst)) +
     axis.text.x = element_text(angle = 45, hjust = 1)
   )
 
-ggsave(paste0("../../results/by-date/", today, "/fst_heatmap.pdf"), device = cairo_pdf, height = 6, width = 6)
-ggsave(paste0("../../results/by-date/", today, "/fst_heatmap.png"), height = 6, width = 6)
+save_fig(last_plot(), "fst_heatmap", width_mm = 140, height_mm = 140)
 ```
 
 # estimation of haplotype mixtures 
@@ -1095,8 +1142,7 @@ ggplot(diff_df %>% slice_sample(prop = 0.01), aes(x = pos, y = norm_depth_diff*1
        title = "Coverage along hap1_scaffold_25") +
     theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
 
-ggsave(paste0("../../results/by-date/", today, "/mpileup_delta_coverage_scan.pdf"), device = cairo_pdf, width = 8, height = 5)
-ggsave(paste0("../../results/by-date/", today, "/mpileup_delta_coverage_scan.png"), width = 8, height = 5)
+save_fig(last_plot(), "mpileup_delta_coverage_scan", width_mm = 183, height_mm = 115)
 
 # coverage scan along the scaffold
 ggplot(mpileup %>% slice_sample(prop = 0.01), aes(x = pos, y = depth)) +
@@ -1109,8 +1155,7 @@ ggplot(mpileup %>% slice_sample(prop = 0.01), aes(x = pos, y = depth)) +
        y = "Read depth",
        title = "Coverage along hap1_scaffold_25")
 
-ggsave(paste0("../../results/by-date/", today, "/mpileup_coverage_scan.pdf"), device = cairo_pdf, width = 8, height = 6)
-ggsave(paste0("../../results/by-date/", today, "/mpileup_coverage_scan.png"), width = 8, height = 6)
+save_fig(last_plot(), "mpileup_coverage_scan", width_mm = 183, height_mm = 140)
 
 # depth distribution per sample
 ggplot(mpileup, aes(x = depth, fill = sample_id)) +
@@ -1121,8 +1166,7 @@ ggplot(mpileup, aes(x = depth, fill = sample_id)) +
        title = "Read depth distribution on hap1_scaffold_25") +
   theme(legend.position = "none")
 
-ggsave(paste0("../../results/by-date/", today, "/mpileup_depth_histogram.pdf"), device = cairo_pdf, width = 8, height = 6)
-ggsave(paste0("../../results/by-date/", today, "/mpileup_depth_histogram.png"), width = 8, height = 6)
+save_fig(last_plot(), "mpileup_depth_histogram", width_mm = 183, height_mm = 140)
 ```
 
 # k-mer histogram
@@ -1157,8 +1201,7 @@ ggplot(kmc_hist, aes(x = V1, y = V2, color = ref)) +
   theme_minimal() +
   theme(text = element_text(size = 16))
 
-ggsave(paste0("../../results/by-date/", today, "/reference_kmer_histogram.pdf"), device = cairo_pdf, width = 8, height = 6)
-ggsave(paste0("../../results/by-date/", today, "/reference_kmer_histogram.png"), width = 8, height = 6)
+save_fig(last_plot(), "reference_kmer_histogram", width_mm = 183, height_mm = 140)
 
 ```
 
@@ -1340,7 +1383,7 @@ ggplot(rna_seq, aes(x = gene, y = sample, fill = log2(count+1))) +
   theme_minimal(base_size = 12) +
   theme(axis.text.x = element_text(angle = 45, hjust = 1)) 
  
-ggsave(paste0("../../results/by-date/", today, "/expression_heatmap.pdf"), width = 6, height = 5)
+save_fig(last_plot(), "expression_heatmap", width_mm = 140, height_mm = 115)
  
 
 ```
@@ -1535,7 +1578,7 @@ p <- ggplot() +
 
 p
 
-ggsave(paste0("../../results/by-date/", today, "/hitchhike_model.pdf"), height = 5, width = 6, device = cairo_pdf)
+save_fig(last_plot(), "hitchhike_model", width_mm = 140, height_mm = 115)
 
 ```
 
@@ -1604,7 +1647,7 @@ ggplot(cds_pi, aes(x = cds_density, y = pooled.theta_pi)) +
   facet_wrap(~window_length, scales = "free_x", labeller = as_labeller(custom_titles)) +
   labs(x = "CDS Density", y = "\u03c04 (pink pools)")
 
-ggsave(paste0("../../results/by-date/", today, "/cds_vs_pi_point_pink.pdf"), device = cairo_pdf,width=8,height=4)
+save_fig(last_plot(), "cds_vs_pi_point_pink", width_mm = 183, height_mm = 90)
 
 ggplot(cds_pi |> filter(window_length == "500000"), aes(x = cds_density, y = pooled.theta_pi)) +
   geom_point(alpha = 0.1) +
@@ -1613,7 +1656,7 @@ ggplot(cds_pi |> filter(window_length == "500000"), aes(x = cds_density, y = poo
   labs(x = "CDS Density", y = "\u03c04 (pink pools)") +
   xlim(c(0, 0.2))
 
-ggsave(paste0("../../results/by-date/", today, "/cds_vs_pi_point_pink_w500000.pdf"), device = cairo_pdf,width=4,height=4)
+save_fig(last_plot(), "cds_vs_pi_point_pink_w500000", width_mm = 89, height_mm = 89)
 ```
 
 # synteny plot
@@ -2297,9 +2340,7 @@ g_depth_cds <- ggplot(pi_depth, aes(x = cds_density, y = mean_depth)) +
   theme(text = element_text(size = 16))
 
 print(g_depth_cds)
-ggsave(file.path(today_dir, "depth_vs_cds.pdf"),
-       g_depth_cds, device = cairo_pdf, width = 8, height = 5)
-
+save_fig(g_depth_cds, "depth_vs_cds", width_mm = 183, height_mm = 115)
 g_depth_pi <- ggplot(pi_depth, aes(x = mean_depth, y = pooled.theta_pi)) +
   #geom_bin2d(bins = 50) +
   geom_point(alpha = 0.2)+
@@ -2315,9 +2356,7 @@ g_depth_pi <- ggplot(pi_depth, aes(x = mean_depth, y = pooled.theta_pi)) +
   theme(text = element_text(size = 16))
 
 print(g_depth_pi)
-ggsave(file.path(today_dir, "depth_vs_pi.pdf"),
-       g_depth_pi, device = cairo_pdf, width =8, height = 5)
-
+save_fig(g_depth_pi, "depth_vs_pi", width_mm = 183, height_mm = 115)
 ## partial regressions on the primary window size: does the CDS-density
 ## coefficient survive controlling for depth (and LD)?
 pi_depth_primary <- pi_depth %>% filter(window_length == "500000")
@@ -2409,18 +2448,12 @@ ggplot(mk_pooled, aes(x = dos)) +
   geom_histogram(bins = 50) +
   geom_vline(xintercept = 0, lty = 2) +
   labs(x = "DoS", y = "Genes")
-
-ggsave(file.path(today_dir, "mk_dos_pooled.pdf"),
-       width = 7, height = 5, device = cairo_pdf)
-
+save_fig(last_plot(), "mk_dos_pooled", width_mm = 140, height_mm = 100)
 ggplot(mk_pooled, aes(x = fisher_q)) +
   geom_histogram(bins = 50) +
   geom_vline(xintercept = 0.05, lty = 2) +
   labs(x = "MK test q-values\n(Fisher exact test)", y = "Genes")
-
-ggsave(file.path(today_dir, "mk_q_pooled.pdf"),
-       width = 7, height = 5, device = cairo_pdf)
-
+save_fig(last_plot(), "mk_q_pooled", width_mm = 140, height_mm = 100)
 ## qq-plot of pvalues
 
 qqplot_data <- tibble(
@@ -2449,10 +2482,7 @@ ggplot(mk_pooled |> filter(!is.na(alpha)), aes(x = alpha)) +
   geom_histogram(bins = 50) +
   labs(x = expression(alpha), y = "Genes",
        title = "Per-gene standard MK alpha (pooled polymorphism)")
-
-ggsave(file.path(today_dir, "mk_alpha_pooled.pdf"),
-       width = 7, height = 5, device = cairo_pdf)
-
+save_fig(last_plot(), "mk_alpha_pooled", width_mm = 140, height_mm = 100)
 # alpha vs pairwise dN/dS (codeml runmode -2)
 dnds <- fread("../results/mk/dnds.tsv")
 
@@ -2464,9 +2494,7 @@ ggplot(mk_omega, aes(x = omega, y = alpha)) +
   geom_point(alpha = 0.2) +
   geom_smooth(method = "lm", color = "pink") +
   labs(x = expression(omega == d[N]/d[S]), y = expression(alpha))
-
-ggsave(file.path(today_dir, "mk_alpha_vs_omega.pdf"),
-       width = 7, height = 6, device = cairo_pdf)
+save_fig(last_plot(), "mk_alpha_vs_omega", width_mm = 140, height_mm = 120)
 ```
 
 
@@ -2479,7 +2507,6 @@ ggsave(file.path(today_dir, "mk_alpha_vs_omega.pdf"),
 ## way), which is both smaller and more informative than one row per
 ## (k-mer, hit) from seqkit locate: a match of length L covers L - k + 1 k-mers.
 
-<<<<<<< Updated upstream
 read_mummer <- function(path) {
   lines <- readLines(path)
   lines <- lines[nzchar(trimws(lines))]
@@ -2502,18 +2529,6 @@ min_len   <- 100
 
 mm <- read_mummer(paste0("../results/vigs/mummer_", vigs_k, ".tsv")) |>
   mutate(ref_gene = sub("\\..*$", "", ref))
-=======
-vigs <- read.table("../results/vigs/match_list_19.txt", header = T)
-
-target <- vigs |>
-  filter(seqID == "g217197.t1")
-  #filter(seqID == "g166507.t1")
-
-off_target <-  vigs |>
-  filter(seqID != "g217197.t1")
-  #filter(seqID != "g166507.t1")
->>>>>>> Stashed changes
-
 own_gene <- sub("\\..*$", "", target_id)
 
 ## query length comes from the target's own self-match
@@ -2589,7 +2604,7 @@ ggVennDiagram(x, label_size = 0, edge_size = 1) +
   scale_fill_gradient(low = "pink", high = "pink") +  # same color both ends = uniform
   scale_color_manual(values = rep("black", length(x)))
 
-  ggsave(paste0("../../results/by-date/", today, "/pink_venn_diagram.pdf"), width = 6, height = 6)
+  save_fig(last_plot(), "pink_venn_diagram", width_mm = 140, height_mm = 140)
 
 
 x <- list(`1W` = 1:5, `2W` = 3:8, `3W` = 5:10, `4W` = 8:16)
@@ -2598,7 +2613,7 @@ ggVennDiagram(x, label_size = 0, edge_size = 0) +
   scale_fill_gradient(low = "white", high = "white") +  # same color both ends = uniform
   scale_color_manual(values = rep("black", length(x)))
 
-  ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
+  save_fig(last_plot(), "white_venn_diagram", width_mm = 140, height_mm = 140)
 ``` 
 
 
@@ -2730,9 +2745,7 @@ p_pw <- ggplot(fk_long, aes(x = af, fill = pool)) +
                           fk_chrom, sum(fk_wide$white_alt)))
 print(p_pw)
 
-ggsave(paste0("../../results/by-date/", today,
-              "/pink_white_haplotype_fraction_freqk.pdf"),
-       p_pw, width = 7, height = 5)
+save_fig(last_plot(), "pink_white_haplotype_fraction_freqk", width_mm = 140, height_mm = 100)
 ```
 
 # Note on the two marker classes
@@ -2750,3 +2763,510 @@ nothing more -- a site covered by three reads can pass. That is the one thing
 the grenedalf tables would have contributed (DEPTH), and the reason the
 grenedalf path is preferable in principle once `grenedalf_frequency` is given
 `--reference-genome-fasta` so its FREQ column spans 0-1.
+
+# Main figures
+
+```{r main_figure_1}
+# Composite figure 1: AAA / BCD, 183 x 120 mm (half page).
+#
+#   A  pink-specific k-mer intervals on hap1_scaffold_25 + the five candidate
+#      MYB loci as gene models
+#   B  selection scans on hap1_scaffold_25: pi4, Tajima's D and Fst, raw
+#      points plus a smoother, pink pool 1 against white pool 2
+#   C  MYB orthogroup tree (OG0000978), FastTree of the OrthoFinder MSA
+#   D  MYB expression across the 20 RNA-seq libraries
+#
+# Panels are placed with grid viewports so the physical layout (mm) is
+# explicit and no extra package is required.
+
+library(grid)
+
+mf_dir <- file.path("../../results/by-date", today, "main_figures")
+dir.create(mf_dir, showWarnings = FALSE, recursive = TRUE)
+
+pink_pools <- c("1", "3", "5", "7")
+white_pools <- c("2", "4", "6", "8")
+loci <- c("g166507", "g166551", "g166636", "g166640", "g166644")
+
+## ---- inputs -------------------------------------------------------------
+
+pbed <- fread("../results/bwa/hap1/P.bed", header = FALSE)
+setnames(pbed, c("scaffold", "start", "end"))
+pbed[, scaf_num := as.integer(sub("^scaffold_", "", scaffold))]
+pbed25 <- pbed[scaf_num == 25]
+
+## scaffold_25 length from the fai when available
+fai_path <- "../../resources/reference/hap1.fasta.fai"
+scaf25_len <- if (file.exists(fai_path)) {
+  f <- fread(fai_path, header = FALSE)
+  f[V1 == "scaffold_25", V2][1]
+} else {
+  max(pbed25$end) * 1.1
+}
+
+## gene models for the five loci (GFF3, gene rows only)
+gff_loci <- fread(
+  cmd = sprintf(
+    "awk -F'\t' '$1==\"scaffold_25\" && $3==\"gene\" && ($9 ~ /%s/)' ../../resources/annotation/hap1.gff3 | cut -f1,4,5,7,9",
+    paste(loci, collapse = "|")
+  ),
+  header = FALSE, sep = "\t", quote = ""
+)
+setnames(gff_loci, c("scaffold", "start", "end", "strand", "attrs"))
+gff_loci[, gene := sub(".*ID=([^;]+).*", "\\1", attrs)]
+
+## ---- A: intervals on scaffold_25 ----------------------------------------
+
+p_a <- ggplot() +
+  geom_segment(aes(x = 0, xend = scaf25_len, y = 0, yend = 0),
+               linewidth = 0.4, colour = "grey70") +
+  geom_segment(data = pbed25,
+               aes(x = start, xend = end, y = 0, yend = 0),
+               linewidth = 1.2, colour = "#C2185B") +
+  geom_segment(data = gff_loci,
+               aes(x = start, xend = end, y = -0.35, yend = -0.35),
+               linewidth = 2.2, colour = "black") +
+  geom_text(data = gff_loci[, .(x = (start + end) / 2)],
+            aes(x = x, y = -0.62, label = gene),
+            angle = 45, hjust = 1, size = 2.2, inherit.aes = FALSE) +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
+                     limits = c(0, scaf25_len)) +
+  coord_cartesian(ylim = c(-1.15, 0.35), clip = "off") +
+  labs(x = "hap1_scaffold_25 (Mb)", y = NULL,
+       subtitle = sprintf("%d pink-specific k-mer intervals", nrow(pbed25))) +
+  theme_void(base_size = 7) +
+  theme(plot.subtitle = element_text(size = 6, hjust = 0),
+        axis.text.x = element_text(size = 5),
+        axis.title.x = element_text(size = 6),
+        panel.grid.minor.x = element_blank(),
+        axis.line.x = element_line(linewidth = 0.25),
+        plot.margin = margin(1, 2, 1, 2))
+
+## ---- B: selection scans, pool 1 vs pool 2 -------------------------------
+
+wl <- if (file.exists(sprintf(
+  "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_interval_w50000_s0_diversity.csv"))) 50000 else 100000
+
+read_div <- function(pid, site, wl) {
+  f <- sprintf("../results/vg/hap2_vs_hap1/%s/diversity/%s/grenedalf_results_interval_w%d_s0_diversity.csv",
+               pid, site, wl)
+  if (!file.exists(f)) return(NULL)
+  x <- fread(f)
+  pi_col <- grep("\\.theta_pi$", names(x), value = TRUE)[1]
+  td_col <- grep("\\.tajimas_d$", names(x), value = TRUE)[1]
+  x[chrom == "hap1_scaffold_25",
+    .(start, end, theta_pi = get(pi_col), tajimas_d = get(td_col), pool = pid)]
+}
+
+pools_b <- c("1", "2")
+div4 <- rbindlist(lapply(pools_b, read_div, site = "four", wl = wl))
+div0 <- rbindlist(lapply(pools_b, read_div, site = "zero", wl = wl))
+
+scan <- merge(div4[, .(start, end, pool, pi4 = theta_pi, tajD = tajimas_d)],
+              div0[, .(start, end, pool, pi0 = theta_pi)],
+              by = c("start", "end", "pool"))
+scan[, ratio := pi4 / pi0]
+
+fst_b <- fread(sprintf(
+  "../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_interval_w%d_s0_fst.csv", wl))
+fst_b <- fst_b[chrom == "hap1_scaffold_25", .(start, end, fst = `1:2.fst`)]
+
+scan_long <- rbind(
+  melt(scan[, .(start, end, pool, pi4, ratio, tajD)],
+       id.vars = c("start", "end", "pool"), variable.name = "metric", value.name = "value"),
+  data.table(start = fst_b$start, end = fst_b$end, pool = "1v2",
+             metric = "Fst", value = fst_b$fst)
+)
+scan_long[, metric := factor(metric,
+  levels = c("pi4", "ratio", "tajD", "Fst"),
+  labels = c("pi4", "pi4/pi0", "Tajima's D", "Fst (1 vs 2)"))]
+
+p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
+  geom_vline(data = pbed25, aes(xintercept = (start + end) / 2),
+             inherit.aes = FALSE, colour = "#C2185B", alpha = 0.18, linewidth = 0.2) +
+  geom_point(size = 0.25, alpha = 0.35, stroke = 0) +
+  geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey30", `1v2` = "black"),
+                      labels = c("pool 1 (pink)", "pool 2 (white)", "Fst 1 vs 2"),
+                      name = NULL) +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
+  labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
+  pub_theme +
+  theme(strip.text = element_text(size = 5, margin = margin(0, 0, 0, 0)),
+        axis.text = element_text(size = 5),
+        axis.title = element_text(size = 6),
+        legend.position = c(0.8, 0.04), legend.direction = "horizontal",
+        legend.text = element_text(size = 4), legend.key.size = unit(2, "mm"),
+        panel.spacing = unit(0.6, "mm"))
+
+## ---- C: MYB tree (FastTree) ---------------------------------------------
+
+tree_file <- "../results/main_figures/OG0000978_fasttree.nwk"
+if (file.exists(tree_file)) {
+  tr <- read.tree(tree_file)
+} else {
+  msa <- read.FASTA(
+    "../results/orthofinder/proteomes/OrthoFinder/Results_Nov30/MultipleSequenceAlignments/OG0000978.fa",
+    type = "AA")
+  aa_chr <- vapply(msa, function(s) rawToChar(as.raw(s)), character(1))
+  aa_mat <- do.call(rbind, strsplit(aa_chr, ""))
+  rownames(aa_mat) <- names(msa)
+  tr <- nj(dist.aa(aa_mat))
+}
+tr$tip.label <- sub("^([a-z]+)_\\1\\.", "\\1.", tr$tip.label, perl = TRUE)
+ai <- grep("arabidopsis", tr$tip.label, ignore.case = TRUE)
+if (length(ai) > 1) {
+  nd <- getMRCA(tr, tr$tip.label[ai])
+  if (!is.null(nd) && nd > Ntip(tr)) tr <- root(tr, node = nd, resolve.root = TRUE)
+}
+tr <- ladderize(tr)
+
+phylo_segments <- function(tr) {
+  n <- Ntip(tr); m <- tr$Nnode
+  d <- node.depth.edgelength(tr)
+  y <- numeric(n + m)
+  y[seq_len(n)] <- rev(seq_len(n))
+  for (nd in order(d[(n + 1):(n + m)], decreasing = TRUE) + n) {
+    kids <- tr$edge[tr$edge[, 1] == nd, 2]
+    y[nd] <- mean(y[kids])
+  }
+  horiz <- data.frame(x = d[tr$edge[, 1]], xend = d[tr$edge[, 2]],
+                      y = y[tr$edge[, 2]], yend = y[tr$edge[, 2]])
+  vert <- rbindlist(lapply((n + 1):(n + m), function(nd) {
+    kids <- tr$edge[tr$edge[, 1] == nd, 2]
+    data.frame(x = d[nd], xend = d[nd], y = min(y[kids]), yend = max(y[kids]))
+  }))
+  list(horiz = horiz, vert = vert,
+       tips = data.frame(x = d[seq_len(n)], y = y[seq_len(n)], label = tr$tip.label),
+       max_x = max(d))
+}
+seg <- phylo_segments(tr)
+seg$tips$x <- seg$max_x * 1.02
+seg$tips$clade <- sub("\\..*", "", seg$tips$label)
+
+p_tree <- ggplot() +
+  geom_segment(data = seg$horiz, aes(x, xend = xend, y = y, yend = yend),
+               linewidth = 0.25) +
+  geom_segment(data = seg$vert, aes(x, xend = xend, y = y, yend = yend),
+               linewidth = 0.25) +
+  geom_text(data = seg$tips, aes(x = x, y = y, label = sub("\\..*", "", label),
+                                 colour = clade),
+            hjust = 0, size = 1.7, show.legend = FALSE) +
+  scale_colour_manual(values = c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
+                                 hap2 = "#7570B3", linanthus = "#E7298A")) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.35))) +
+  labs(subtitle = "OG0000978 (MYB)") +
+  theme_void(base_size = 7) +
+  theme(plot.subtitle = element_text(size = 6, hjust = 0),
+        plot.margin = margin(1, 1, 1, 1))
+
+## ---- D: expression heatmap ----------------------------------------------
+
+expr <- fread("../../resources/rna_seq_alysha/featureCounts_and_salmon_RNAseq_salmon_kmer_31.csv")
+setnames(expr, 1:5, c("library", "tissue", "genotype", "color", "reference"))
+expr[, color := trimws(color)]
+expr_long <- melt(expr, id.vars = c("library", "tissue", "genotype", "color", "reference"),
+                  variable.name = "gene", value.name = "tpm")
+expr_long[, gene := sub("^hap1\\.", "", sub("\\.t1$", "", gene))]
+expr_long[, tpm := as.numeric(tpm)]
+expr_long[, lg := log2(tpm + 1)]
+expr_long[, library := factor(library, levels = expr[order(tissue, color), library])]
+
+p_expr <- ggplot(expr_long, aes(x = library, y = gene, fill = lg)) +
+  geom_tile(colour = "white", linewidth = 0.2) +
+  facet_grid(~ tissue, scales = "free_x", space = "free_x") +
+  scale_fill_gradient(low = "white", high = "#C2185B", name = "log2(TPM+1)") +
+  labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
+  pub_theme +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 3.2),
+        axis.ticks.x = element_line(linewidth = 0.2),
+        axis.text.y = element_text(size = 5),
+        strip.text = element_text(size = 5),
+        legend.position = "none",
+        plot.subtitle = element_text(size = 6, hjust = 0))
+
+## ---- assembly -----------------------------------------------------------
+
+fig_w <- 183; fig_h <- 120          # mm, half page
+fig_file <- file.path(mf_dir, "main_figure_1.pdf")
+
+draw_figure <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(
+    2, 3, heights = unit(c(0.40, 0.60), "npc"),
+    widths = unit(c(1/3, 1/3, 1/3), "npc"))))
+
+  print(p_a,    vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
+  print(p_scan, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
+  print(p_tree, vp = viewport(layout.pos.row = 2, layout.pos.col = 2))
+  print(p_expr, vp = viewport(layout.pos.row = 2, layout.pos.col = 3))
+
+  tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
+                                       gp = gpar(fontsize = 9, fontface = "bold"))
+  tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag("B", unit(0, "npc"), unit(0.60, "npc") - unit(1, "mm"))
+  tag("C", unit(1 / 3, "npc"), unit(0.60, "npc") - unit(1, "mm"))
+  tag("D", unit(2 / 3, "npc"), unit(0.60, "npc") - unit(1, "mm"))
+
+  popViewport()
+}
+
+cairo_pdf(fig_file, width = fig_w / 25.4, height = fig_h / 25.4, bg = "white")
+draw_figure()
+invisible(dev.off())
+
+png(sub("\\.pdf$", ".png", fig_file), width = fig_w, height = fig_h,
+    units = "mm", res = 600, bg = "white")
+draw_figure()
+invisible(dev.off())
+
+cat("wrote", fig_file, "\n")
+```
+
+```{r main_figure_2}
+# Composite figure 2: ABC / DEF, 183 x 120 mm.
+#
+#   A  reserved (blank) panel
+#   B  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
+#   C  4-fold Fst heatmap
+#   D  LD decay: r2 vs distance, 50 kb windows, pool 1
+#   E  pi4 vs mean LD r2 per window
+#   F  dN/dS (hap1 vs hap2) vs Pn/Ps (pink vs white polymorphism)
+#
+# Panels read their inputs directly so this section does not depend on the
+# exploration chunks above having been run in order.
+
+fig2_dir <- file.path("../../results/by-date", today, "main_figures")
+dir.create(fig2_dir, showWarnings = FALSE, recursive = TRUE)
+
+pool_lab <- c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+
+## ---- B: pi4 within / between -------------------------------------------
+
+read_pi4 <- function(f) {
+  x <- fread(f)
+  col <- grep("theta_pi$", names(x), value = TRUE)[1]
+  data.table(source_file = f, theta_pi = x[[col]])
+}
+
+dxy4 <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_pi-between.csv")
+
+pi4 <- rbindlist(lapply(
+  list.files("../results/vg/hap2_vs_hap1",
+             pattern = "grenedalf_results_genome_diversity.csv",
+             recursive = TRUE, full.names = TRUE),
+  read_pi4))
+pi4[, sample_id := sub(".*/([1-8])/.*", "\\1", source_file)]
+pi4 <- pi4[order(as.integer(sample_id))]
+
+pi_long <- dxy4 %>%
+  select(matches("^\\d+:\\d+\\.pi-between$")) %>%
+  pivot_longer(everything(), names_to = "pair", values_to = "pi") %>%
+  mutate(pair = str_remove(pair, "\\.pi-between$")) %>%
+  separate(pair, into = c("i", "j"), sep = ":", convert = TRUE)
+
+n_pi <- max(pi_long$i, pi_long$j)
+pi_mat <- matrix(NA_real_, n_pi, n_pi, dimnames = list(seq_len(n_pi), seq_len(n_pi)))
+pi_mat[cbind(pi_long$i, pi_long$j)] <- pi_long$pi
+pi_mat[cbind(pi_long$j, pi_long$i)] <- pi_long$pi
+diag(pi_mat) <- pi4$theta_pi[seq_len(n_pi)]
+rownames(pi_mat) <- colnames(pi_mat) <- pool_lab[seq_len(n_pi)]
+
+pi_df <- as.data.frame(pi_mat) %>%
+  rownames_to_column("row") %>%
+  pivot_longer(-row, names_to = "col", values_to = "pi") %>%
+  mutate(row = factor(row, levels = pool_lab),
+         col = factor(col, levels = pool_lab)) %>%
+  filter(as.integer(row) >= as.integer(col))
+
+p_b <- ggplot(pi_df, aes(x = col, y = row, fill = pi)) +
+  geom_tile(colour = "white", linewidth = 0.3) +
+  scale_fill_scico(palette = "lajolla", name = expression(pi[4]), direction = -1, begin = 0.25) +
+  scale_y_discrete(limits = rev(levels(pi_df$row))) +
+  coord_fixed() +
+  labs(subtitle = "4-fold diversity") +
+  pub_theme +
+  theme(axis.title = element_blank(), panel.grid = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1, size = 5),
+        axis.text.y = element_text(size = 5),
+        legend.key.size = unit(2.5, "mm"),
+        legend.title = element_text(size = 5),
+        legend.text = element_text(size = 4),
+        plot.subtitle = element_text(size = 6, hjust = 0))
+
+## ---- C: Fst heatmap -----------------------------------------------------
+
+fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
+fst_mat[, fst := pool_lab[seq_len(.N)]]
+setnames(fst_mat, c("fst", pool_lab[seq_len(ncol(fst_mat) - 1)]))
+
+fst_df <- fst_mat %>%
+  pivot_longer(-fst, names_to = "col", values_to = "Fst") %>%
+  mutate(fst = factor(fst, levels = pool_lab),
+         col = factor(col, levels = pool_lab)) %>%
+  filter(as.integer(fst) >= as.integer(col))
+
+p_c <- ggplot(fst_df, aes(x = col, y = fst, fill = Fst)) +
+  geom_tile(colour = "white", linewidth = 0.3) +
+  scale_fill_scico(palette = "bilbao", name = "Fst", direction = -1) +
+  scale_y_discrete(limits = rev(levels(fst_df$fst))) +
+  coord_fixed() +
+  labs(subtitle = "4-fold Fst") +
+  pub_theme +
+  theme(axis.title = element_blank(), panel.grid = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1, size = 5),
+        axis.text.y = element_text(size = 5),
+        legend.key.size = unit(2.5, "mm"),
+        legend.title = element_text(size = 5),
+        legend.text = element_text(size = 4),
+        plot.subtitle = element_text(size = 6, hjust = 0))
+
+## ---- D: LD decay --------------------------------------------------------
+
+ld_cache <- "../results/ldx/hap2_vs_hap1/1/1_ld_decay_windows_w50000.csv"
+if (!file.exists(ld_cache)) {
+  alt <- list.files("../results/ldx/hap2_vs_hap1/1",
+                    pattern = "_ld_decay_windows_w[0-9]+\\.csv$", full.names = TRUE)
+  ld_cache <- alt[order(as.integer(sub(".*_w([0-9]+)\\.csv", "\\1", alt)))[1]]
+}
+ld_bin <- if (length(ld_cache) && !is.na(ld_cache[1]) && file.exists(ld_cache[1])) fread(ld_cache[1]) else NULL
+
+if (is.null(ld_bin)) {
+  p_d <- ggplot() + theme_void()
+} else {
+ld_curve <- ld_bin %>%
+  group_by(bin) %>%
+  summarise(n = sum(n), r2 = sum(n * mean_r2) / sum(n), .groups = "drop") %>%
+  mutate(d = bin * 100 + 50)
+
+ld_fit <- lm(r2 ~ log10(d), data = ld_curve, weights = n)
+ld_curve$pred <- predict(ld_fit, newdata = ld_curve)
+
+p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
+  geom_point(aes(size = n), colour = "grey40", alpha = 0.7) +
+  geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
+  scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
+  scale_size_area(max_size = 1.6, guide = "none") +
+  labs(x = "distance (bp)", y = expression(r^2), subtitle = "LD decay") +
+  pub_theme +
+  theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
+        plot.subtitle = element_text(size = 6, hjust = 0))
+}
+
+## ---- E: pi4 vs mean LD --------------------------------------------------
+
+if (is.null(ld_bin)) {
+  p_e <- ggplot() + theme_void()
+} else {
+  win_ld <- ld_bin %>%
+    group_by(chrom, win_start) %>%
+    summarise(mean_r2 = sum(n * mean_r2) / sum(n), .groups = "drop")
+
+  pooled_pi_file <- function(site) {
+    base <- sprintf("../results/vg/hap2_vs_hap1/diversity_pooled/pooled/%s", site)
+    cands <- sprintf("%s/grenedalf_results_pooled_w%d_s0_diversity.csv", base,
+                     c(500000, 100000, 50000))
+    hit <- cands[file.exists(cands)]
+    if (length(hit)) hit[1] else NA_character_
+  }
+  f_pi <- pooled_pi_file("four")
+
+  if (is.na(f_pi)) {
+    p_e <- ggplot() + theme_void()
+  } else {
+    pi_win <- fread(f_pi)
+    pi_col <- grep("theta_pi$", names(pi_win), value = TRUE)[1]
+    pi_win <- pi_win[, .(chrom, start, pooled_pi = get(pi_col))]
+    win_ld <- as.data.table(win_ld)
+    win_ld[, start := as.integer(win_start)]
+    pi_ld2 <- merge(win_ld, pi_win[, .(chrom, start, pooled_pi)],
+                    by = c("chrom", "start"))
+
+    if (nrow(pi_ld2) < 50) {
+      p_e <- ggplot() + theme_void()
+    } else {
+      p_e <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
+        geom_point(alpha = 0.3, size = 0.5) +
+        geom_smooth(method = "lm", colour = "#C2185B", linewidth = 0.4,
+                    formula = y ~ x) +
+        labs(x = expression("mean LD " * r^2), y = expression(pi[4]),
+             subtitle = "diversity vs LD") +
+        pub_theme +
+        theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
+              plot.subtitle = element_text(size = 6, hjust = 0))
+    }
+  }
+}
+
+## ---- F: dN/dS vs Pn/Ps --------------------------------------------------
+
+dnds <- fread("../results/mk/dnds.tsv")
+mk <- fread("../results/mk/mk_stats_pooled.tsv")
+pn_col <- grep("^pn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
+ps_col <- grep("^ps$", names(mk), ignore.case = TRUE, value = TRUE)[1]
+
+mk_f <- mk[, .(gene,
+               Pn = as.numeric(get(pn_col)),
+               Ps = as.numeric(get(ps_col)),
+               alpha)]
+mk_f <- merge(mk_f, dnds[, .(gene, omega)], by = "gene")
+mk_f <- mk_f[is.finite(omega), .(omega, ratio = Pn / Ps, alpha)][
+  is.finite(ratio) & ratio > 0 & omega > 0]
+
+p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
+  geom_point(size = 0.4, alpha = 0.35, stroke = 0) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2, linewidth = 0.25) +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c(`TRUE` = "#C2185B", `FALSE` = "grey55"),
+                      labels = c("alpha <= 0", "alpha > 0"), name = NULL) +
+  labs(x = expression(d[N]/d[S]), y = expression(P[n]/P[s]), subtitle = "MK divergence vs polymorphism") +
+  pub_theme +
+  theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
+        legend.position = c(0.75, 0.15), legend.text = element_text(size = 4),
+        legend.key.size = unit(2, "mm"),
+        plot.subtitle = element_text(size = 6, hjust = 0))
+
+## ---- assembly -----------------------------------------------------------
+
+draw_figure2 <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(
+    2, 3, heights = unit(c(0.5, 0.5), "npc"),
+    widths = unit(rep(1 / 3, 3), "npc"))))
+
+  pl <- list(
+    list(ggplot() + theme_void() + theme(panel.border = element_rect(fill = NA, colour = "grey70")),
+         1, 1, "A"),
+    list(p_b, 1, 2, "B"),
+    list(p_c, 1, 3, "C"),
+    list(p_d, 2, 1, "D"),
+    list(p_e, 2, 2, "E"),
+    list(p_f, 2, 3, "F")
+  )
+  for (p in pl) {
+    print(p[[1]], vp = viewport(layout.pos.row = p[[2]], layout.pos.col = p[[3]]))
+  }
+  tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
+                                        gp = gpar(fontsize = 9, fontface = "bold"))
+  tag2("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("B", unit(1 / 3, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("C", unit(2 / 3, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("D", unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
+  tag2("E", unit(1 / 3, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
+  tag2("F", unit(2 / 3, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
+  popViewport()
+}
+
+fig2_file <- file.path(fig2_dir, "main_figure_2.pdf")
+cairo_pdf(fig2_file, width = 183 / 25.4, height = 120 / 25.4, bg = "white")
+draw_figure2()
+invisible(dev.off())
+
+png(sub("\\.pdf$", ".png", fig2_file), width = 183, height = 120, units = "mm",
+    res = 600, bg = "white")
+draw_figure2()
+invisible(dev.off())
+
+cat("wrote", fig2_file, "\n")
+```
