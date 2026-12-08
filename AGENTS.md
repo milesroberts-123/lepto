@@ -48,6 +48,7 @@ Do not re-derive these from code archaeology. Read the matching file before edit
 | Sequence tube map (`tubemap.smk`) | `docs/workflows/tubemap.md` |
 | BRAKER3 annotation, AUGUSTUS config rebuild, masking checks | `docs/workflows/braker.md` |
 | McDonald-Kreitman chain, `mk_polymorphism` memory design | `docs/workflows/mk.md` |
+| MSMC2 masks, parameter sets, bootstrap | `docs/workflows/msmc2.md` |
 | Grenedalf interval outputs, filename geometry | `docs/workflows/grenedalf.md` |
 | kMate panel build: node-local temp, htc memory derivation | `docs/workflows/kmate.md` |
 | Approaches that were rejected — why, and what not to re-add | `docs/reverted-approaches.md` |

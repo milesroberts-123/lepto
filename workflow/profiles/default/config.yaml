@@ -171,8 +171,12 @@ set-resources:
     runtime: 60
   msmc2_contigs:
     runtime: 10
-  msmc2_mask:
-    runtime: 10
+  msmc2_callable_mask:
+    cpus_per_task: 1
+    runtime: 180
+  msmc2_cds_mask:
+    cpus_per_task: 4
+    runtime: 240
   msmc2_filter_snps:
     cpus_per_task: 1
     runtime: 60
@@ -190,6 +194,9 @@ set-resources:
   msmc2_run:
     cpus_per_task: 4
     runtime: 1440
+  msmc2_bootstrap:
+    cpus_per_task: 4
+    runtime: 2880
   seqkit_sliding:
     cpus_per_task: 4
     runtime: 60

@@ -92,6 +92,10 @@ wildcard_constraints:
     pool="[a-zA-Z0-9_]+",
     # tubemap chunk tag: sanitized "chrom:start-end" region (see tubemap.smk)
     region="[A-Za-z0-9_.-]+",
+    # msmc2 mask label and parameter-set label (see config["msmc2_masks"],
+    # config["msmc2_psets"]); both appear as path segments
+    mask="|".join(config["msmc2_masks"]),
+    pset="|".join(config["msmc2_psets"].keys()),
 
 rule all:
     input:
@@ -240,7 +244,17 @@ rule sourmash_all:
 
 rule msmc2_all:
     input:
-        expand("results/msmc2/{variant}_vs_{backbone}/msmc2.final.txt",
+        expand("results/msmc2/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.final.txt",
+               mask=config["msmc2_masks"],
+               pset=list(config["msmc2_psets"]),
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]])
+
+rule msmc2_bootstrap_all:
+    input:
+        expand("results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.bootstrap.txt",
+               mask=config["msmc2_masks"],
+               pset=list(config["msmc2_psets"]),
                variant=[config["vg_ref_variant"]],
                backbone=[config["vg_ref_backbone"]])
 

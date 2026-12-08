@@ -1,0 +1,85 @@
+# MSMC2
+
+Inferring a population-size history from the two haplotypes of the assembly
+individual (hap2 vs hap1 backbone). One diploid, so msmc2 runs with `-I 0-1`.
+
+## Chain
+
+```
+vg/{backbone}_prefixed.fasta + {variant}_vs_{backbone}.vcf.gz
+  -> masks/{mask}/{variant}_vs_{backbone}.bed.gz
+  -> {mask}/{variant}_vs_{backbone}/{chrom}.multihetsep.txt   (generate_multihetsep)
+  -> {mask}/{pset}/{variant}_vs_{backbone}/msmc2.final.txt
+  -> bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.bootstrap.txt
+```
+
+The SNPs VCF (`1/1` rewritten to `0/1`) is shared by all masks and lives under
+`results/msmc2/vcf/`.
+
+## Masks
+
+`config["msmc2_masks"]` selects which masks are run. Each mask is written as a
+callable-site BED, which is what `generate_multihetsep.py --mask` takes: sites
+**inside** the mask are the ones that are used.
+
+| mask | definition | role |
+| --- | --- | --- |
+| `callable` | uppercase assembly bases (A/C/G/T), minus `config["msmc2_indel_pad"]` bases either side of every indel in the variant-vs-backbone VCF | **primary analysis** |
+| `cds` | CDS positions of the backbone's *expressed* annotation (`degenotate/hap1/degeneracy-cds-sites.bed`), merged to intervals | sensitivity only |
+
+Why `callable` is primary: MSMC's likelihood treats callable sites as a neutral,
+representative sample of the genome with a constant mutation rate. Restricting
+to exons changes both the selection regime (purifying/background selection
+depresses heterozygosity, which MSMC reads as older coalescence) and the segment
+structure (introns are masked, so callable blocks are exon-length and carry
+almost no recombination information). The `cds` mask is retained so the two
+curves can be shown side by side, but it must be labelled as exonic.
+
+Repeat content is handled by the assembly: `hap1.fasta` is hard-masked with `N`,
+so masked repeats drop out of `callable` automatically. The script also excludes
+lowercase bases, which matters if a soft-masked assembly is used. Note that
+repeat masking is not a neutral choice — see Patil 2021 below.
+
+## Parameter sets
+
+`config["msmc2_psets"]` holds named `-p` strings. The recent-time behaviour of
+MSMC2 is strongly parameter dependent: default settings that place too few
+intervals in the first time window produce a spurious recent peak followed by a
+collapse (Hilgers 2025). Run at least one alternative set, e.g.
+
+```yaml
+msmc2_psets:
+  default: "1*2+25*1+1*2+1*3"
+  first4: "1*4+25*1+1*2+1*3"
+```
+
+and compare before interpreting recent dynamics. `msmc2_all` runs every
+mask x parameter-set combination.
+
+## Bootstrap
+
+`config["msmc2_bootstrap_reps"]` > 0 enables `msmc2_bootstrap_all`, which
+resamples 5 Mb chunks with `multihetsep_bootstrap.py`, reruns msmc2 on each
+replicate, and writes a long table (`rep`, `time_index`,
+`left_time_boundary`, `right_time_boundary`, `lambda`) for confidence bands.
+Leave it at 0 while iterating; the rule reuses the existing multihetsep and is
+independent of the main run.
+
+## Targets
+
+```bash
+snakemake -s workflow/Snakefile --profile workflow/profiles/default --use-conda msmc2_all
+snakemake -s workflow/Snakefile --profile workflow/profiles/default --use-conda msmc2_bootstrap_all
+```
+
+## References
+
+- Schiffels & Durbin 2014, *Nat Genet* — MSMC, https://doi.org/10.1038/ng.3015
+- Schiffels & Wang 2020, *Methods Mol Biol* — MSMC/MSMC2 protocol,
+  https://doi.org/10.1007/978-1-0716-0199-0_7
+- Terhorst et al. 2017, *Nat Genet* — phasing/switch errors distort inference,
+  https://doi.org/10.1038/ng.3748
+- Patil 2021, *Heredity* — repeat masking shifts inferred Ne,
+  https://doi.org/10.1038/s41437-021-00443-8
+- Hilgers et al. 2025, *Curr Biol* — false recent PSMC peaks from parameter
+  settings, https://doi.org/10.1016/j.cub.2024.09.028
