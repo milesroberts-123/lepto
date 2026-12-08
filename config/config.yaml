@@ -168,8 +168,9 @@ svim_reference_gap_tolerance: 2000000
 svim_max_sv_size: 25000000
 
 # --- MSMC2 ---
-# msmc2 comes from the workflow's conda environment (bioconda msmc2 2.1.4)
-msmc2_binary: "msmc2"
+# msmc2 comes from the workflow's conda environment (bioconda msmc2 2.1.4);
+# that package installs the executable as msmc2_Linux
+msmc2_binary: "msmc2_Linux"
 msmc2_generate_multihetsep: "/global/home/users/milesroberts/bin/msmc-tools/generate_multihetsep.py"
 msmc2_bootstrap: "/global/home/users/milesroberts/bin/msmc-tools/multihetsep_bootstrap.py"
 # masks: "callable" is the genome-wide neutral mask (primary analysis);
