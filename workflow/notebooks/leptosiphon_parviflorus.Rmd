@@ -3379,3 +3379,77 @@ if (!requireNamespace("maps", quietly = TRUE)) {
 
 save_fig(p_range, "range_map", width_mm = 70, height_mm = 88)
 ```
+
+```{r unique_snps}
+## ---- unique SNP set across pools -----------------------------------------
+## Pass 1 streams each pool's grenedalf frequency table through Arrow with the
+## site filters applied, so only the surviving rows are ever materialised.
+## Pass 2 unions those small tables, drops positions whose ALT differs
+## between pools, and writes one row per unique SNP.
+##
+## Filters mirror the workflow: depth and ALT count are the MK thresholds
+## (config: mk_min_depth, mk_min_alt_count); the AF floor drops rare variants,
+## which are the main source of Pn noise.
+
+snp_min_depth <- 10
+snp_min_alt_count <- 3
+snp_min_af <- 0.05
+
+snp_dir <- file.path("../../results/by-date", today, "snp_sets")
+dir.create(snp_dir, showWarnings = FALSE, recursive = TRUE)
+
+freq_cols <- c("CHROM", "POS", "REF", "ALT", "REF_CNT", "ALT_CNT", "DEPTH", "FREQ")
+snp_pools <- as.character(1:8)
+snp_group <- c("1" = "pink", "3" = "pink", "5" = "pink", "7" = "pink",
+               "2" = "white", "4" = "white", "6" = "white", "8" = "white")
+
+snp_pq <- file.path(snp_dir, sprintf("pool_%s.parquet", snp_pools))
+names(snp_pq) <- snp_pools
+
+for (p in snp_pools) {
+  src <- sprintf("../results/vg/hap2_vs_hap1/%s/grenedalf_results_frequency.csv", p)
+  if (!file.exists(src)) {
+    warning("missing frequency table for pool ", p)
+    next
+  }
+  ds <- arrow::open_dataset(src, format = "csv", skip_rows = 1,
+                            column_names = freq_cols)
+  stopifnot(all(freq_cols %in% names(ds)))
+
+  ds |>
+    dplyr::filter(DEPTH >= snp_min_depth,
+                  ALT_CNT >= snp_min_alt_count,
+                  FREQ > snp_min_af, FREQ < 1) |>
+    dplyr::select(CHROM, POS, REF, ALT, ALT_CNT, DEPTH, FREQ) |>
+    dplyr::mutate(pool = p) |>
+    arrow::write_parquet(snp_pq[[p]])
+  cat("pool", p, "done\n")
+}
+
+snp <- rbindlist(lapply(snp_pq[file.exists(snp_pq)], arrow::read_parquet))
+snp[, group := snp_group[pool]]
+
+snp_sites <- snp[, .(n_alt = uniqueN(ALT), n_pools = uniqueN(pool)),
+                 by = .(CHROM, POS)]
+
+snp_unique <- snp_sites[n_alt == 1L]
+snp_final <- merge(
+  snp[, .(CHROM, POS, REF, ALT, pool, group, FREQ)],
+  snp_unique[, .(CHROM, POS)], by = c("CHROM", "POS"))
+
+snp_out <- snp_final[, .(REF = REF[1], ALT = ALT[1],
+                         n_pools = uniqueN(pool),
+                         n_pink = uniqueN(pool[group == "pink"]),
+                         n_white = uniqueN(pool[group == "white"]),
+                         mean_af = mean(FREQ)),
+                     by = .(CHROM, POS)]
+setorder(snp_out, CHROM, POS)
+fwrite(snp_out, file.path(snp_dir, "unique_snps.tsv"), sep = "\t")
+
+cat("candidate sites:", nrow(snp_sites),
+    " unique SNPs:", nrow(snp_out),
+    " multiallelic dropped:", nrow(snp_sites) - nrow(snp_unique), "\n")
+cat("pink-only:", nrow(snp_out[n_pink > 0 & n_white == 0]),
+    " white-only:", nrow(snp_out[n_white > 0 & n_pink == 0]),
+    " shared:", nrow(snp_out[n_pink > 0 & n_white > 0]), "\n")
+```
