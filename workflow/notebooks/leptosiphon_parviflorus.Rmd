@@ -3369,7 +3369,7 @@ if (!requireNamespace("maps", quietly = TRUE)) {
 
   p_range <- p_range +
     coord_fixed(ratio = 1.15, xlim = win$x, ylim = win$y, expand = FALSE) +
-    labs(subtitle = sprintf("Leptosiphon parviflorus (n = %s)",
+    labs(subtitle = sprintf("Leptosiphon parviflorus occurrences (GBIF, n = %s)",
                             format(nrow(occ), big.mark = ","))) +
     theme_void(base_size = 7) +
     theme(plot.subtitle = element_text(size = 6, hjust = 0),
