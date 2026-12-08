@@ -2906,7 +2906,7 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
-  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey60", `1v2` = "black"),
+  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "black", `1v2` = "grey60"),
                       breaks = c("1", "2", "1v2"),
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
