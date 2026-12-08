@@ -2912,6 +2912,9 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
         panel.spacing = unit(0.6, "mm"))
 
 ## ---- C: MYB tree (FastTree) ---------------------------------------------
+# Drawn by ape's own layout engine and captured as a grid grob, instead of
+# re-implementing phylogram geometry; equal edge lengths make it a cladogram
+# so tips and labels line up.
 
 tree_file <- "../results/main_figures/OG0000978_fasttree.nwk"
 if (file.exists(tree_file)) {
@@ -2925,54 +2928,32 @@ if (file.exists(tree_file)) {
   rownames(aa_mat) <- names(msa)
   tr <- nj(dist.aa(aa_mat))
 }
+
 tr$tip.label <- sub("^([a-z0-9]+)_\\1\\.", "\\1.", tr$tip.label, perl = TRUE)
 ai <- grep("arabidopsis", tr$tip.label, ignore.case = TRUE)
 if (length(ai) > 1) {
   nd <- getMRCA(tr, tr$tip.label[ai])
   if (!is.null(nd) && nd > Ntip(tr)) tr <- root(tr, node = nd, resolve.root = TRUE)
 }
-## cladogram: uniform edges, so tips and labels line up cleanly at 61 mm
-tr <- compute.brlen(tr, method = 1)
 tr <- ladderize(tr)
+tr$edge.length <- rep(1, nrow(tr$edge))
 
-phylo_segments <- function(tr) {
-  n <- Ntip(tr); m <- tr$Nnode
-  d <- node.depth.edgelength(tr)
-  y <- numeric(n + m)
-  y[seq_len(n)] <- rev(seq_len(n))
-  for (nd in order(d[(n + 1):(n + m)], decreasing = TRUE) + n) {
-    kids <- tr$edge[tr$edge[, 1] == nd, 2]
-    y[nd] <- mean(y[kids])
-  }
-  horiz <- data.frame(x = d[tr$edge[, 1]], xend = d[tr$edge[, 2]],
-                      y = y[tr$edge[, 2]], yend = y[tr$edge[, 2]])
-  vert <- rbindlist(lapply((n + 1):(n + m), function(nd) {
-    kids <- tr$edge[tr$edge[, 1] == nd, 2]
-    data.frame(x = d[nd], xend = d[nd], y = min(y[kids]), yend = max(y[kids]))
+clade_cols <- c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
+                hap2 = "#7570B3", linanthus = "#E7298A")
+tip_clade <- sub("\\..*", "", tr$tip.label)
+tip_col   <- unname(clade_cols[tip_clade])
+tr$tip.label <- sub("\\.(t1|[0-9]+)$", "",
+                    sub("^[a-z0-9]+[_.]", "", tr$tip.label))
+
+draw_tree_panel <- function() {
+  g <- grid.grabExpr(gridGraphics::grid.echo(function() {
+    par(mar = c(0, 0, 0, 0), xpd = NA)
+    plot(tr, type = "phylogram", cex = 0.62, font = 1,
+         edge.width = 0.8, no.margin = TRUE, label.offset = 0.12)
+    tiplabels(pch = 16, cex = 0.5, col = tip_col)
   }))
-  list(horiz = horiz, vert = vert,
-       tips = data.frame(x = d[seq_len(n)], y = y[seq_len(n)], label = tr$tip.label),
-       max_x = max(d))
+  grid.draw(g)
 }
-seg <- phylo_segments(tr)
-seg$tips$x <- seg$max_x * 1.02
-seg$tips$clade <- sub("\\..*", "", seg$tips$label)
-seg$tips$short <- sub("\\.(t1|[0-9]+)$", "", sub("^[a-z0-9]+[_.]", "", seg$tips$label))
-
-p_tree <- ggplot() +
-  geom_segment(data = seg$horiz, aes(x, xend = xend, y = y, yend = yend),
-               linewidth = 0.25) +
-  geom_segment(data = seg$vert, aes(x, xend = xend, y = y, yend = yend),
-               linewidth = 0.25) +
-  geom_text(data = seg$tips, aes(x = x, y = y, label = short,
-                                 colour = clade),
-            hjust = 0, size = 2, show.legend = FALSE) +
-  scale_colour_manual(values = c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
-                                 hap2 = "#7570B3", linanthus = "#E7298A")) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.45))) +
-  labs(x = NULL, y = NULL) +
-  theme_void(base_size = 7) +
-  theme(plot.margin = margin(1, 1, 1, 1))
 
 ## ---- D: expression heatmap ----------------------------------------------
 
@@ -3013,7 +2994,9 @@ draw_figure <- function() {
 
   print(p_a,    vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
   print(p_scan, vp = viewport(layout.pos.row = 2, layout.pos.col = 1))
-  print(p_tree, vp = viewport(layout.pos.row = 2, layout.pos.col = 2))
+  pushViewport(viewport(layout.pos.row = 2, layout.pos.col = 2))
+  draw_tree_panel()
+  popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 2, layout.pos.col = 3))
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
