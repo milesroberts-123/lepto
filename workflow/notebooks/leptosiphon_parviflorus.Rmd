@@ -2925,7 +2925,7 @@ if (file.exists(tree_file)) {
   rownames(aa_mat) <- names(msa)
   tr <- nj(dist.aa(aa_mat))
 }
-tr$tip.label <- sub("^([a-z]+)_\\1\\.", "\\1.", tr$tip.label, perl = TRUE)
+tr$tip.label <- sub("^([a-z0-9]+)_\\1\\.", "\\1.", tr$tip.label, perl = TRUE)
 ai <- grep("arabidopsis", tr$tip.label, ignore.case = TRUE)
 if (length(ai) > 1) {
   nd <- getMRCA(tr, tr$tip.label[ai])
@@ -2957,7 +2957,7 @@ phylo_segments <- function(tr) {
 seg <- phylo_segments(tr)
 seg$tips$x <- seg$max_x * 1.02
 seg$tips$clade <- sub("\\..*", "", seg$tips$label)
-seg$tips$short <- sub("\\.(t1|[0-9]+)$", "", sub("^[a-z]+[_.]", "", seg$tips$label))
+seg$tips$short <- sub("\\.(t1|[0-9]+)$", "", sub("^[a-z0-9]+[_.]", "", seg$tips$label))
 
 p_tree <- ggplot() +
   geom_segment(data = seg$horiz, aes(x, xend = xend, y = y, yend = yend),
@@ -2969,7 +2969,7 @@ p_tree <- ggplot() +
             hjust = 0, size = 2, show.legend = FALSE) +
   scale_colour_manual(values = c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
                                  hap2 = "#7570B3", linanthus = "#E7298A")) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.35))) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.45))) +
   labs(x = NULL, y = NULL) +
   theme_void(base_size = 7) +
   theme(plot.margin = margin(1, 1, 1, 1))
