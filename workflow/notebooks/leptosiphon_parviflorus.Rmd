@@ -814,7 +814,7 @@ pi4 <- pi4 %>% filter(site_class == "four")
 pi_long <- dxy4 %>%
   select(matches("^\\d+:\\d+\\.pi-between$")) %>%
   pivot_longer(everything(), names_to = "pair", values_to = "pi") %>%
-  mutate(pair = str_remove(pair, "\\.pi-between$")) %>%
+  mutate(pair = sub("\\.pi-between$", "", pair)) %>%
   separate(pair, into = c("i", "j"), sep = ":", convert = TRUE)
 
 n <- max(pi_long$i, pi_long$j)
@@ -3066,7 +3066,7 @@ pi4 <- pi4[order(as.integer(sample_id))]
 pi_long <- dxy4 %>%
   select(matches("^\\d+:\\d+\\.pi-between$")) %>%
   pivot_longer(everything(), names_to = "pair", values_to = "pi") %>%
-  mutate(pair = str_remove(pair, "\\.pi-between$")) %>%
+  mutate(pair = sub("\\.pi-between$", "", pair)) %>%
   separate(pair, into = c("i", "j"), sep = ":", convert = TRUE)
 
 n_pi <- max(pi_long$i, pi_long$j)
