@@ -2826,7 +2826,7 @@ p_a <- ggplot() +
   geom_segment(data = gff_loci,
                aes(x = start, xend = end, y = -0.35, yend = -0.35),
                linewidth = 2.2, colour = "black") +
-  geom_text(data = gff_loci[, .(x = (start + end) / 2)],
+  geom_text(data = gff_loci[, .(x = (start + end) / 2, gene)],
             aes(x = x, y = -0.62, label = gene),
             angle = 45, hjust = 1, size = 2.2, inherit.aes = FALSE) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
