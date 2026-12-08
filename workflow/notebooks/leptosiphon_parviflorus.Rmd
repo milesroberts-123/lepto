@@ -2972,8 +2972,13 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.02,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = 16, cex = 0.6, col = tip_col)
-    add.scale.bar(x = 0, y = Ntip(tr) + 0.85,
-                  length = signif(xl / 4, 1), cex = 0.52, lwd = 0.7)
+    ## scale bar drawn directly so the units can be stated: FastTree -lg
+    ## branch lengths are amino-acid substitutions per site
+    sb <- signif(xl / 4, 1)
+    segments(0, Ntip(tr) + 0.85, sb, Ntip(tr) + 0.85, lwd = 0.7, xpd = NA)
+    text(sb / 2, Ntip(tr) + 0.95,
+         labels = sprintf("%s substitutions/site", sb),
+         cex = 0.38, adj = c(0.5, 0), xpd = NA)
     legend(x = 0, y = -1.1, ncol = 2, bty = "n", cex = 0.40,
            pch = 16, xpd = NA, col = clade_cols,
            legend = names(clade_cols), text.col = "grey20")
