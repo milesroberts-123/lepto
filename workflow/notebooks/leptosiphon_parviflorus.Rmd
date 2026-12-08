@@ -3459,6 +3459,42 @@ if (!requireNamespace("maps", quietly = TRUE)) {
           legend.text = element_text(size = 5),
           legend.key.width = unit(8, "mm"), legend.key.height = unit(2.5, "mm"),
           plot.margin = margin(1, 1, 1, 1, "mm"))
+
+  ## four-point transect (Bay Area), shown as a zoomed inset
+  transect <- data.frame(
+    lat = c(37.405242, 37.402268, 37.402161, 37.402007),
+    lon = c(-122.225395, -122.218859, -122.217964, -122.215554))
+
+  p_range <- p_range +
+    geom_point(data = data.frame(lon = mean(transect$lon), lat = mean(transect$lat)),
+               aes(lon, lat), inherit.aes = FALSE, shape = 21, size = 1.2,
+               stroke = 0.35, colour = "grey15", fill = "white")
+
+  p_transect <- ggplot(transect, aes(lon, lat)) +
+    geom_path(colour = "grey35", linewidth = 0.28) +
+    geom_point(colour = "#C2185B", size = 0.95) +
+    coord_fixed(ratio = 1 / cos(mean(transect$lat) * pi / 180),
+                xlim = range(transect$lon) + c(-0.0012, 0.0012),
+                ylim = range(transect$lat) + c(-0.0007, 0.0007),
+                expand = FALSE) +
+    scale_x_continuous(labels = function(x) sprintf("%.3f", x),
+                       breaks = scales::breaks_pretty(n = 3)) +
+    scale_y_continuous(labels = function(x) sprintf("%.3f", x),
+                       breaks = scales::breaks_pretty(n = 2)) +
+    labs(subtitle = "transect") +
+    theme_void(base_size = 5) +
+    theme(panel.border = element_rect(fill = NA, colour = "grey40",
+                                      linewidth = 0.25),
+          axis.text = element_text(size = 3.6),
+          plot.subtitle = element_text(size = 4.6, hjust = 0),
+          plot.margin = margin(0.6, 0.6, 0.6, 0.6, "mm"))
+
+  if (requireNamespace("patchwork", quietly = TRUE)) {
+    p_range <- p_range +
+      patchwork::inset_element(p_transect, left = 0.50, bottom = 0.58,
+                               right = 0.99, top = 0.99,
+                               align_to = "panel")
+  }
 }
 
 save_fig(p_range, "range_map", width_mm = 70, height_mm = 88)

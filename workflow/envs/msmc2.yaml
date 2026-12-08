@@ -7,3 +7,4 @@ dependencies:
   - pysam=0.24.0
   - bedtools=2.31.1
   - coreutils
+  - msmc2=2.1.4
