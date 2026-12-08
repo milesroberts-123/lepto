@@ -3109,13 +3109,13 @@ pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
 p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.3f", pi),
-                colour = pi > pi_cut), size = 1.5, show.legend = FALSE) +
+                colour = pi > pi_cut), size = 1.3, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
   scale_fill_scico(palette = "lajolla", name = "\u03c04", direction = -1, begin = 0.25) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
-                     expand = expansion(add = 0.2), position = "bottom") +
+                     expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = pool_lab, expand = expansion(add = 0.2)) +
+                     labels = pool_lab, expand = expansion(add = 0.35)) +
   coord_fixed() +
   labs(subtitle = "4-fold diversity") +
   pub_theme +
@@ -3148,13 +3148,13 @@ fst_cut <- stats::quantile(fst_df$Fst, 0.55, na.rm = TRUE)
 p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.2f", Fst),
-                colour = Fst > fst_cut), size = 1.5, show.legend = FALSE) +
+                colour = Fst > fst_cut), size = 1.3, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
   scale_fill_scico(palette = "buda", name = "Fst", direction = -1, begin = 0.1) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
-                     expand = expansion(add = 0.2), position = "bottom") +
+                     expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = pool_lab, expand = expansion(add = 0.2)) +
+                     labels = pool_lab, expand = expansion(add = 0.35)) +
   coord_fixed() +
   labs(subtitle = "4-fold Fst") +
   pub_theme +
@@ -3191,7 +3191,7 @@ p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
   geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
   geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
-  scale_size_area(max_size = 2.4, guide = "none") +
+  scale_size_area(max_size = 2.0, guide = "none") +
   labs(x = "distance (bp)", y = "r\u00b2", subtitle = "LD decay") +
   pub_theme +
   theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
