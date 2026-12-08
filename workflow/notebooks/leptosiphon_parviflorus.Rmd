@@ -3483,16 +3483,19 @@ if (!requireNamespace("maps", quietly = TRUE)) {
                        breaks = scales::breaks_pretty(n = 2)) +
     labs(subtitle = "transect") +
     theme_void(base_size = 5) +
-    theme(panel.border = element_rect(fill = NA, colour = "grey40",
+    theme(panel.background = element_rect(fill = "white", colour = NA),
+          panel.border = element_rect(fill = NA, colour = "grey40",
                                       linewidth = 0.25),
           axis.text = element_text(size = 3.6),
           plot.subtitle = element_text(size = 4.6, hjust = 0),
+          plot.background = element_rect(fill = "white", colour = NA),
           plot.margin = margin(0.6, 0.6, 0.6, 0.6, "mm"))
 
+  ## inset sits over the empty eastern Pacific so it occludes no occurrences
   if (requireNamespace("patchwork", quietly = TRUE)) {
     p_range <- p_range +
-      patchwork::inset_element(p_transect, left = 0.50, bottom = 0.58,
-                               right = 0.99, top = 0.99,
+      patchwork::inset_element(p_transect, left = 0.02, bottom = 0.30,
+                               right = 0.47, top = 0.60,
                                align_to = "panel")
   }
 }

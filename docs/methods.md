@@ -38,7 +38,7 @@ different annotations could not collide.
 ## Expression filtering (`featurecounts_all`)
 
 We quantified RNA-seq support for the hap1 and hap2 annotations with
-featureCounts (Subread 2.1.1; `-t Parent -p`) using six aligned libraries per
+featureCounts (Subread 2.1.1; `-p -g Parent`) using six aligned libraries per
 haplotype, retained genes with at least one assigned fragment, and wrote
 filtered GFF3, protein and CDS tables for each haplotype. These expressed gene
 sets define the hap1/hap2 working annotations used downstream.
@@ -93,13 +93,13 @@ built the input with `generate_multihetsep.py` from msmc-tools, running msmc2
 
 We ran two masks. The primary mask keeps every uppercase assembly base and
 excludes five bases either side of each indel called in the hap2-versus-hap1
-VCF, which leaves 2.03 Gb of the 2.20 Gb assembly callable and keeps intergenic
-sequence. The second mask restricts callable sites to the CDS of the expressed
-hap1 annotation (87.5 Mb, in exon-sized blocks) and serves as a labelled
-sensitivity analysis: exons sit under purifying and background selection, and
-masking introns fragments the callable sequence, both of which violate the
-assumption that callable sites are a neutral, representative sample of the
-genome ([Schiffels & Durbin 2014](https://doi.org/10.1038/ng.3015);
+VCF, which removes only a small fraction of the 2.20 Gb assembly and keeps
+intergenic sequence. The second mask restricts callable sites to the CDS of the
+expressed hap1 annotation (87.5 Mb, in exon-sized blocks) and serves as a
+labelled sensitivity analysis: exons sit under purifying and background
+selection, and masking introns fragments the callable sequence, both of which
+violate the assumption that callable sites are a neutral, representative sample
+of the genome ([Schiffels & Durbin 2014](https://doi.org/10.1038/ng.3015);
 [Schiffels & Wang 2020](https://doi.org/10.1007/978-1-0716-0199-0_7)). We report
 the two curves side by side rather than presenting the exonic estimate as a
 genome-wide history.
