@@ -2975,13 +2975,22 @@ draw_tree_panel <- function() {
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
-    segments(0, Ntip(tr) + 0.85, sb, Ntip(tr) + 0.85, lwd = 0.7, xpd = NA)
-    text(sb / 2, Ntip(tr) + 0.95,
-         labels = sprintf("%s substitutions/site", sb),
-         cex = 0.38, adj = c(0.5, 0), xpd = NA)
-    legend(x = 0, y = -1.1, ncol = 2, bty = "n", cex = 0.40,
-           pch = 16, xpd = NA, col = clade_cols,
-           legend = names(clade_cols), text.col = "grey20")
+    sb_y <- Ntip(tr) + 0.9
+    segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
+    text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
+         cex = 0.36, adj = c(0, 0.5), xpd = NA)
+    ## legend drawn by hand: legend() cannot space four labels inside a
+    ## panel this narrow without the columns colliding
+    lg <- names(clade_cols)
+    lg_x <- c(0, xl * 1.25)
+    lg_y <- c(-0.6, -1.4)
+    for (i in seq_along(lg)) {
+      xi <- lg_x[(i - 1) %% 2 + 1]
+      yi <- lg_y[(i - 1) %/% 2 + 1]
+      points(xi, yi, pch = 16, col = clade_cols[[lg[i]]], cex = 0.5, xpd = NA)
+      text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.38,
+           col = "grey20", xpd = NA)
+    }
   }))
   grid.draw(g)
 }
