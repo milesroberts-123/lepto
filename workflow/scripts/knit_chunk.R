@@ -49,7 +49,6 @@ save_fig <- function(plot, name, width_mm = fig_w_double, height_mm = fig_w_1p5,
          units = "mm", device = cairo_pdf, bg = "white")
   ggsave(paste0(stem, ".png"), plot, width = width_mm, height = height_mm,
          units = "mm", dpi = 600, bg = "white")
-         units = "mm", dpi = 600, bg = "white")
   invisible(stem)
 }
 
