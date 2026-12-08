@@ -3276,9 +3276,12 @@ if (is.null(ld_bin)) {
       e_sub <- if (is.null(e_stats)) {
         sprintf("n = %d windows", nrow(pi_ld2))
       } else {
-        sprintf("r = %.2f [%.2f, %.2f]\np = %.1e, n_eff = %d",
-                e_stats[["r"]], e_stats[["ci_lower"]], e_stats[["ci_upper"]],
-                e_stats[["p_value"]], as.integer(e_stats[["n_eff"]]))
+        bquote(atop(
+          r == .(sprintf("%.2f", e_stats[["r"]])) ~
+            "[" * .(sprintf("%.2f", e_stats[["ci_lower"]])) * ", " *
+            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]",
+          p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
+            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]]))))
       }
       p_e <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
@@ -3411,9 +3414,15 @@ if (!requireNamespace("maps", quietly = TRUE)) {
     geom_polygon(data = us_st, aes(long, lat, group = group),
                  fill = "grey94", colour = "grey72", linewidth = 0.12)
 
+  n_occ <- 0L
   if (!is.null(occ) && nrow(occ) > 0) {
     occ_use <- occ[between(decimalLongitude, win$x[1], win$x[2]) &
                    between(decimalLatitude, win$y[1], win$y[2])]
+    ## map.where() returns NA over water in the world database, which is the
+    ## cheapest land mask available without sf/GDAL
+    occ_use <- occ_use[!is.na(maps::map.where("world",
+                                             decimalLongitude, decimalLatitude))]
+    n_occ <- nrow(occ_use)
     if (nrow(occ_use) > 0) {
       p_range <- p_range +
         geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
@@ -3424,7 +3433,7 @@ if (!requireNamespace("maps", quietly = TRUE)) {
   p_range <- p_range +
     coord_fixed(ratio = 1.15, xlim = win$x, ylim = win$y, expand = FALSE) +
     labs(subtitle = sprintf("Leptosiphon parviflorus occurrences (GBIF, n = %s)",
-                            format(nrow(occ), big.mark = ","))) +
+                            format(n_occ, big.mark = ","))) +
     theme_void(base_size = 7) +
     theme(plot.subtitle = element_text(size = 6, hjust = 0),
           plot.margin = margin(1, 1, 1, 1, "mm"))
