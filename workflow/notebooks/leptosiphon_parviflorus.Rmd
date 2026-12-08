@@ -80,7 +80,10 @@ save_fig <- function(plot, name, width_mm = fig_w_double,
   ## pub_theme is added last, so re-assert the panel type size after it,
   ## otherwise theme_classic's default subtitle (about 9 pt) wins
   export_theme <- pub_theme +
-    theme(plot.subtitle = element_text(size = 8, hjust = 0))
+    theme(plot.subtitle = element_text(size = 8, hjust = 0),
+          legend.text = element_text(size = 5),
+          legend.title = element_text(size = 6),
+          legend.key.size = unit(3, "mm"))
   ggsave(paste0(stem, ".pdf"), plot + export_theme,
          width = width_mm, height = height_mm, units = "mm",
          device = cairo_pdf, bg = "white")
