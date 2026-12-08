@@ -2954,11 +2954,14 @@ draw_tree_panel <- function() {
   g <- grid.grabExpr(gridGraphics::grid.echo(function() {
     par(mar = c(0, 0, 0, 0), xpd = NA)
     xl <- max(node.depth.edgelength(tr))
-    plot(tr, type = "phylogram", cex = 0.55, font = 1,
+    ## x.lim reaches well past the labels so there is a clear margin to the
+    ## right of each tip for annotating values (e.g. dN/dS)
+    plot(tr, type = "phylogram", cex = 0.48, font = 1,
          edge.width = 0.8, no.margin = TRUE, label.offset = xl * 0.02,
-         x.lim = c(0, xl * 2.0))
+         x.lim = c(0, xl * 2.9), y.lim = c(0.1, Ntip(tr) + 1.1))
     tiplabels(pch = 16, cex = 0.5, col = tip_col)
-    add.scale.bar(length = signif(xl / 4, 1), cex = 0.5, lwd = 0.8)
+    add.scale.bar(x = xl * 2.15, y = 0.35,
+                  length = signif(xl / 4, 1), cex = 0.45, lwd = 0.8)
   }))
   grid.draw(g)
 }
