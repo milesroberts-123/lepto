@@ -2826,7 +2826,7 @@ gff_loci_win <- gff_loci[mid >= zoom[1] & mid <= zoom[2]]
 if (nrow(gff_loci_win) < nrow(gff_loci))
   message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
           " loci outside the zoom window")
-gff_loci_win[, lab_y := if (.N > 1) rep(c(-0.30, -0.70), length.out = .N) else -0.30]
+gff_loci_win[, lab_y := rep(c(-0.28, -0.58, -0.88), length.out = .N)]
 
 p_a <- ggplot() +
   geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
@@ -2844,7 +2844,7 @@ p_a <- ggplot() +
             hjust = 0.5, size = 1.9, inherit.aes = FALSE) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
-  coord_cartesian(ylim = c(-0.9, 0.25), clip = "off") +
+  coord_cartesian(ylim = c(-1.1, 0.25), clip = "off") +
   labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 5),
@@ -2948,8 +2948,10 @@ tr$tip.label <- sub("\\.(t1|[0-9]+)$", "",
 draw_tree_panel <- function() {
   g <- grid.grabExpr(gridGraphics::grid.echo(function() {
     par(mar = c(0, 0, 0, 0), xpd = NA)
-    plot(tr, type = "phylogram", cex = 0.62, font = 1,
-         edge.width = 0.8, no.margin = TRUE, label.offset = 0.12)
+    xl <- max(node.depth.edgelength(tr))
+    plot(tr, type = "phylogram", cex = 0.55, font = 1,
+         edge.width = 0.8, no.margin = TRUE, label.offset = 0.12,
+         x.lim = c(0, xl * 2.1))
     tiplabels(pch = 16, cex = 0.5, col = tip_col)
   }))
   grid.draw(g)
