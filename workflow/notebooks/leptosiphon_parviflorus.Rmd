@@ -2965,7 +2965,7 @@ draw_tree_panel <- function() {
     ## right of each tip for annotating values (e.g. dN/dS)
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.02,
-         x.lim = c(0, xl * 2.35), y.lim = c(0.1, Ntip(tr) + 1.2))
+         x.lim = c(0, xl * 2.55), y.lim = c(0.1, Ntip(tr) + 1.2))
     tiplabels(pch = 16, cex = 0.6, col = tip_col)
     add.scale.bar(x = 0, y = Ntip(tr) + 0.85,
                   length = signif(xl / 4, 1), cex = 0.52, lwd = 0.7)
@@ -2999,7 +2999,7 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         axis.text.y = element_text(size = 7),
         legend.position = "none",
         plot.margin = margin(1, 1, 6, 1, "mm"),
-        plot.subtitle = element_text(size = 8, hjust = 0))
+        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
 ## ---- assembly -----------------------------------------------------------
 
@@ -3126,7 +3126,7 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
         legend.key.size = unit(3.5, "mm"),
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 4),
-        plot.subtitle = element_text(size = 8, hjust = 0))
+        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
 ## ---- C: Fst heatmap -----------------------------------------------------
 
@@ -3165,7 +3165,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
         legend.key.size = unit(3.5, "mm"),
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 4),
-        plot.subtitle = element_text(size = 8, hjust = 0))
+        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
 ## ---- D: LD decay --------------------------------------------------------
 
@@ -3189,7 +3189,7 @@ ld_fit <- lm(r2 ~ log10(d), data = ld_curve, weights = n_tot)
 ld_curve$pred <- predict(ld_fit, newdata = ld_curve)
 ld_sum <- summary(ld_fit)
 ld_ci <- confint(ld_fit)
-ld_sub <- sprintf("r\u00b2 = %.2f, slope = %.2f [%.2f, %.2f], p = %.1e, n = %d",
+ld_sub <- sprintf("r\u00b2 = %.3f; slope = %.3f [%.3f, %.3f]\np = %.1e, n = %d windows",
                   ld_sum$r.squared, coef(ld_fit)[2], ld_ci[2, 1], ld_ci[2, 2],
                   ld_sum$coefficients[2, 4], nrow(ld_curve))
 
@@ -3201,7 +3201,7 @@ p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
   labs(x = "distance (bp)", y = "r\u00b2", subtitle = ld_sub) +
   pub_theme +
   theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
-        plot.subtitle = element_text(size = 8, hjust = 0))
+        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 }
 
 ## ---- E: pi4 vs mean LD --------------------------------------------------
@@ -3246,11 +3246,15 @@ if (is.null(ld_bin)) {
                   paste(members, collapse = ","))
       }
       e_stats <- tryCatch(corr_ci_autocorr(pi_ld2$mean_r2, pi_ld2$pooled_pi),
-                          error = function(e) NULL)
+                          error = function(e) {
+                            cat("corr_ci_autocorr failed:",
+                                conditionMessage(e), "\n")
+                            NULL
+                          })
       e_sub <- if (is.null(e_stats)) {
-        sprintf("n = %d", nrow(pi_ld2))
+        sprintf("n = %d windows", nrow(pi_ld2))
       } else {
-        sprintf("r = %.2f [%.2f, %.2f], p = %.1e, n_eff = %d",
+        sprintf("r = %.2f [%.2f, %.2f]\np = %.1e, n_eff = %d",
                 e_stats[["r"]], e_stats[["ci_lower"]], e_stats[["ci_upper"]],
                 e_stats[["p_value"]], as.integer(e_stats[["n_eff"]]))
       }
@@ -3261,7 +3265,7 @@ if (is.null(ld_bin)) {
         labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
         pub_theme +
         theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
-              plot.subtitle = element_text(size = 8, hjust = 0))
+              plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
     }
   }
 }
@@ -3287,7 +3291,7 @@ mk_f[, ratio := Pn / Ps]
 mk_f <- mk_f[is.finite(omega) & omega > 0 & is.finite(ratio) & ratio > 0]
 
 f_ct <- suppressWarnings(cor.test(mk_f$omega, mk_f$ratio, method = "spearman"))
-f_sub <- sprintf("Spearman r = %.2f, p = %.1e, n = %d",
+f_sub <- sprintf("Spearman r = %.2f\np = %.1e, n = %d",
                  unname(f_ct$estimate), f_ct$p.value, nrow(mk_f))
 
 p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
@@ -3301,7 +3305,7 @@ p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
   theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
         legend.position = c(0.75, 0.15), legend.text = element_text(size = 4),
         legend.key.size = unit(3, "mm"),
-        plot.subtitle = element_text(size = 8, hjust = 0))
+        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
 ## ---- assembly -----------------------------------------------------------
 
