@@ -25,7 +25,7 @@ code <- lines[(start + 1):(end - 1)]
 
 suppressPackageStartupMessages({
   library(ggplot2); library(dplyr); library(tidyr); library(tibble); library(stringr)
-  library(data.table); library(ape); library(grid)
+  library(data.table); library(ape); library(grid); library(rventures)
 })
 if (requireNamespace("scico", quietly = TRUE)) library(scico)
 

@@ -3245,7 +3245,7 @@ if (is.null(ld_bin)) {
           warning("pooled pi file is not the 1/3/5/7 pink superpool: ",
                   paste(members, collapse = ","))
       }
-      e_stats <- tryCatch(corr_ci_autocorr(pi_ld2$mean_r2, pi_ld2$pooled_pi),
+      e_stats <- tryCatch(rventures::corr_ci_autocorr(pi_ld2$mean_r2, pi_ld2$pooled_pi),
                           error = function(e) {
                             cat("corr_ci_autocorr failed:",
                                 conditionMessage(e), "\n")
