@@ -2949,9 +2949,11 @@ if (length(ai) > 1) {
 tr <- ladderize(tr)
 cat("tree tips:", Ntip(tr), "\n")
 
+## linanthus is the white haplotype, so it is grey here rather than the
+## magenta used for pink-pool material elsewhere
 clade_cols <- c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
-                hap2 = "#7570B3", linanthus = "#E7298A")
-tip_clade <- sub("\\..*", "", tr$tip.label)
+                hap2 = "#7570B3", linanthus = "grey55")
+tip_clade <- sub("^([a-z0-9]+)[._].*$", "\\1", tr$tip.label)
 tip_col   <- unname(clade_cols[tip_clade])
 ## keep the species prefix so each tip reads e.g. "hap1 g166636"
 tr$tip.label <- sub("\\.(t1|[0-9]+)$", "", tr$tip.label)
@@ -2965,10 +2967,13 @@ draw_tree_panel <- function() {
     ## right of each tip for annotating values (e.g. dN/dS)
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.02,
-         x.lim = c(0, xl * 2.55), y.lim = c(0.1, Ntip(tr) + 1.2))
+         x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = 16, cex = 0.6, col = tip_col)
     add.scale.bar(x = 0, y = Ntip(tr) + 0.85,
                   length = signif(xl / 4, 1), cex = 0.52, lwd = 0.7)
+    legend(x = 0, y = -1.3, horiz = TRUE, bty = "n", cex = 0.42,
+           pch = 16, xpd = NA, col = clade_cols,
+           legend = names(clade_cols), text.col = "grey20")
   }))
   grid.draw(g)
 }
