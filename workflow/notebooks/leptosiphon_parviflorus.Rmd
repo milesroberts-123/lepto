@@ -3291,3 +3291,62 @@ invisible(dev.off())
 
 cat("wrote", fig2_file, "\n")
 ```
+
+```{r range_map, fig.height=2.8, fig.width=3.5}
+## ---- range map -----------------------------------------------------------
+## GBIF research-grade occurrences over US/Mexico state boundaries.
+## Occurrences are cached so a knit does not re-query GBIF.
+
+occ_cache <- "../../results/by-date/range_map/leptosiphon_parviflorus_gbif.rds"
+dir.create(dirname(occ_cache), showWarnings = FALSE, recursive = TRUE)
+
+if (!file.exists(occ_cache) && requireNamespace("rgbif", quietly = TRUE)) {
+  hit <- try(rgbif::occ_data(scientificName = "Leptosiphon parviflorus",
+                             hasCoordinate = TRUE, hasGeospatialIssue = FALSE,
+                             limit = 5000), silent = TRUE)
+  if (!inherits(hit, "try-error") && !is.null(hit$data) && nrow(hit$data)) {
+    keep <- intersect(c("decimalLongitude", "decimalLatitude", "year",
+                        "stateProvince", "basisOfRecord", "occurrenceStatus"),
+                      names(hit$data))
+    saveRDS(as.data.frame(hit$data)[, keep, drop = FALSE], occ_cache)
+  }
+}
+
+occ <- if (file.exists(occ_cache)) as.data.table(readRDS(occ_cache)) else NULL
+geo_ok <- requireNamespace("sf", quietly = TRUE) &&
+          requireNamespace("rnaturalearth", quietly = TRUE)
+
+if (!geo_ok) {
+  p_range <- ggplot() + theme_void() +
+    annotate("text", x = 0, y = 0, size = 2.2,
+             label = "range map needs sf + rnaturalearth")
+} else {
+  states <- rnaturalearth::ne_states(
+    country = c("United States of America", "Mexico"), returnclass = "sf")
+  win <- suppressWarnings(sf::st_crop(
+    states, xmin = -125, xmax = -108, ymin = 28, ymax = 42.5))
+
+  p_range <- ggplot() +
+    geom_sf(data = win, fill = "grey94", colour = "grey72",
+            linewidth = 0.12, inherit.aes = FALSE)
+
+  if (!is.null(occ) && nrow(occ) > 0) {
+    occ_use <- occ[data.table::between(decimalLongitude, -125, -108) &
+                   data.table::between(decimalLatitude, 28, 42.5)]
+    if (nrow(occ_use) > 0) {
+      p_range <- p_range +
+        geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
+                   colour = "#C2185B", size = 0.4, alpha = 0.45)
+    }
+  }
+
+  p_range <- p_range +
+    coord_sf(xlim = c(-125, -108), ylim = c(28, 42.5), expand = FALSE) +
+    labs(subtitle = "Leptosiphon parviflorus occurrences") +
+    theme_void(base_size = 7) +
+    theme(plot.subtitle = element_text(size = 6, hjust = 0),
+          plot.margin = margin(1, 1, 1, 1, "mm"))
+}
+
+save_fig(p_range, "range_map", width_mm = 89, height_mm = 70)
+```
