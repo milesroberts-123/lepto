@@ -3453,6 +3453,10 @@ if (!requireNamespace("maps", quietly = TRUE)) {
                             format(n_occ, big.mark = ","))) +
     theme_void(base_size = 7) +
     theme(plot.subtitle = element_text(size = 6, hjust = 0),
+          legend.position = "bottom", legend.direction = "horizontal",
+          legend.title = element_text(size = 6),
+          legend.text = element_text(size = 5),
+          legend.key.width = unit(4, "mm"), legend.key.height = unit(2, "mm"),
           plot.margin = margin(1, 1, 1, 1, "mm"))
 }
 
