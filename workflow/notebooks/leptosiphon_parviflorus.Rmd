@@ -2939,7 +2939,6 @@ if (length(ai) > 1) {
   if (!is.null(nd) && nd > Ntip(tr)) tr <- root(tr, node = nd, resolve.root = TRUE)
 }
 tr <- ladderize(tr)
-tr$edge.length <- rep(1, nrow(tr$edge))
 
 clade_cols <- c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
                 hap2 = "#7570B3", linanthus = "#E7298A")
@@ -2953,9 +2952,10 @@ draw_tree_panel <- function() {
     par(mar = c(0, 0, 0, 0), xpd = NA)
     xl <- max(node.depth.edgelength(tr))
     plot(tr, type = "phylogram", cex = 0.55, font = 1,
-         edge.width = 0.8, no.margin = TRUE, label.offset = 0.12,
-         x.lim = c(0, xl * 2.1))
+         edge.width = 0.8, no.margin = TRUE, label.offset = xl * 0.02,
+         x.lim = c(0, xl * 2.0))
     tiplabels(pch = 16, cex = 0.5, col = tip_col)
+    add.scale.bar(length = signif(xl / 4, 1), cex = 0.5, lwd = 0.8)
   }))
   grid.draw(g)
 }
@@ -3055,11 +3055,13 @@ read_pi4 <- function(f) {
 
 dxy4 <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_pi-between.csv")
 
-pi4 <- rbindlist(lapply(
-  list.files("../results/vg/hap2_vs_hap1",
-             pattern = "grenedalf_results_genome_diversity.csv",
-             recursive = TRUE, full.names = TRUE),
-  read_pi4))
+pi4_files <- list.files("../results/vg/hap2_vs_hap1",
+                        pattern = "grenedalf_results_genome_diversity.csv",
+                        recursive = TRUE, full.names = TRUE)
+## keep only the four-fold tables; the recursive glob otherwise mixes cds,
+## four and zero, and the diagonal of the heatmap silently takes the first 8
+pi4_files <- pi4_files[grepl("/diversity/four/", pi4_files)]
+pi4 <- rbindlist(lapply(pi4_files, read_pi4))
 pi4[, sample_id := sub(".*/([1-8])/.*", "\\1", source_file)]
 pi4 <- pi4[order(as.integer(sample_id))]
 
