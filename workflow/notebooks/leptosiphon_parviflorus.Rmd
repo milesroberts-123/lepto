@@ -2901,21 +2901,21 @@ kmer_hi <- max(pbed25$end)
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
   geom_vline(xintercept = c(kmer_lo, kmer_hi),
              colour = "#C2185B", linetype = 2, linewidth = 0.35) +
-  geom_point(size = 0.25, alpha = 0.35, stroke = 0) +
+  geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
-  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey30", `1v2` = "black"),
+  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey60", `1v2` = "black"),
                       labels = c("pool 1 (pink)", "pool 2 (white)", "Fst 1 vs 2"),
                       name = NULL) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
   labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
   pub_theme +
-  theme(strip.text = element_text(size = 5, margin = margin(0, 0, 0, 0)),
+  theme(strip.text = element_text(size = 7, margin = margin(0, 0, 0, 0)),
         axis.text = element_text(size = 7),
         axis.title = element_text(size = 8),
         legend.position = "top", legend.direction = "horizontal",
         legend.margin = margin(0, 0, 0, 0),
-        legend.text = element_text(size = 4), legend.key.size = unit(3, "mm"),
+        legend.text = element_text(size = 6), legend.key.size = unit(3, "mm"),
         panel.spacing = unit(0.6, "mm"))
 
 ## ---- C: MYB tree (FastTree) ---------------------------------------------
@@ -3190,7 +3190,7 @@ p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
   geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
   geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
-  scale_size_area(max_size = 1.6, guide = "none") +
+  scale_size_area(max_size = 2.4, guide = "none") +
   labs(x = "distance (bp)", y = "r\u00b2", subtitle = "LD decay") +
   pub_theme +
   theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
@@ -3230,7 +3230,7 @@ if (is.null(ld_bin)) {
       p_e <- ggplot() + theme_void()
     } else {
       p_e <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
-        geom_point(alpha = 0.3, size = 0.5) +
+        geom_point(alpha = 0.35, size = 0.9) +
         geom_smooth(method = "lm", colour = "#C2185B", linewidth = 0.4,
                     formula = y ~ x) +
         labs(x = "mean LD r\u00b2", y = "\u03c04",
@@ -3263,7 +3263,7 @@ mk_f[, ratio := Pn / Ps]
 mk_f <- mk_f[is.finite(omega) & omega > 0 & is.finite(ratio) & ratio > 0]
 
 p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
-  geom_point(size = 0.4, alpha = 0.35, stroke = 0) +
+  geom_point(size = 0.7, alpha = 0.4, stroke = 0) +
   geom_abline(slope = 1, intercept = 0, linetype = 2, linewidth = 0.25) +
   scale_x_log10() + scale_y_log10() +
   scale_colour_manual(values = c(`TRUE` = "#C2185B", `FALSE` = "grey55"),
