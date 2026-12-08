@@ -67,10 +67,24 @@ independent of the main run.
 
 ## Targets
 
+Run from the `workflow/` directory (the Snakefile resolves `../config`):
+
 ```bash
-snakemake -s workflow/Snakefile --profile workflow/profiles/default --use-conda msmc2_all
-snakemake -s workflow/Snakefile --profile workflow/profiles/default --use-conda msmc2_bootstrap_all
+cd workflow
+snakemake --sdm conda --profile profiles/default msmc2_all
+snakemake --sdm conda --profile profiles/default msmc2_bootstrap_all
 ```
+
+The `msmc2` conda environment changed when `bedtools`/`coreutils` were added,
+so build it once on a login node before submitting:
+
+```bash
+snakemake --sdm conda --conda-create-envs-only --cores 2 msmc2_all
+```
+
+Old results live at `results/msmc2/hap2_vs_hap1/`; the new outputs are nested
+under the mask and parameter-set labels, so the previous curve is untouched and
+can be compared directly.
 
 ## References
 
