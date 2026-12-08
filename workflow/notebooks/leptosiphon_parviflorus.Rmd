@@ -1575,7 +1575,7 @@ p <- ggplot() +
             color = "firebrick", linewidth = 1) +
   labs(
     x = "Distance from sweep site (bp)",
-    y = expression(pi[4]),
+    y = "\u03c04",
     title = paste0("Hitchiking model\ns = ", signif(s_hat, digits = 2), ", \u03c0* = ",  signif(pi_hat, digits = 2), ", Ne = ", Ne, ", r = ", C_const, "\np-values = \u03c0*: ", format.pval(pvalues[1], digits = 2, eps = 0.001), ", \u03b2: ", format.pval(pvalues[2], digits = 2, eps = 0.001)),
     shape = "Sample"
   )
@@ -2879,7 +2879,7 @@ div0 <- rbindlist(lapply(pools_b, read_div, site = "zero", wl = wl))
 scan <- merge(div4[, .(start, end, pool, pi4 = theta_pi, tajD = tajimas_d)],
               div0[, .(start, end, pool, pi0 = theta_pi)],
               by = c("start", "end", "pool"))
-scan[, ratio := fifelse(pi0 > 0, pi4 / pi0, NA_real_)][ratio > 20, ratio := NA_real_]
+scan[, ratio := fifelse(pi4 > 0, pi0 / pi4, NA_real_)][ratio > 20, ratio := NA_real_]
 
 fst_b <- fread(sprintf(
   "../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_interval_w%d_s0_fst.csv", wl))
@@ -3110,7 +3110,7 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_text(aes(label = sprintf("%.3f", pi),
                 colour = pi > pi_cut), size = 1.45, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_scico(palette = "lajolla", name = expression(pi[4]), direction = -1, begin = 0.25) +
+  scale_fill_scico(palette = "lajolla", name = "\u03c04", direction = -1, begin = 0.25) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = c(0, 0), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
@@ -3191,7 +3191,7 @@ p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
   geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
   scale_size_area(max_size = 1.6, guide = "none") +
-  labs(x = "distance (bp)", y = expression(r^2), subtitle = "LD decay") +
+  labs(x = "distance (bp)", y = "r\u00b2", subtitle = "LD decay") +
   pub_theme +
   theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
         plot.subtitle = element_text(size = 6, hjust = 0))
@@ -3233,7 +3233,7 @@ if (is.null(ld_bin)) {
         geom_point(alpha = 0.3, size = 0.5) +
         geom_smooth(method = "lm", colour = "#C2185B", linewidth = 0.4,
                     formula = y ~ x) +
-        labs(x = expression("mean LD " * r^2), y = expression(pi[4]),
+        labs(x = "mean LD r\u00b2", y = "\u03c04",
              subtitle = "diversity vs LD") +
         pub_theme +
         theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
@@ -3268,7 +3268,7 @@ p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
   scale_x_log10() + scale_y_log10() +
   scale_colour_manual(values = c(`TRUE` = "#C2185B", `FALSE` = "grey55"),
                       labels = c("alpha <= 0", "alpha > 0"), name = NULL) +
-  labs(x = expression(d[N]/d[S]), y = expression(P[n]/P[s]), subtitle = "MK divergence vs polymorphism") +
+  labs(x = "dN/dS", y = "Pn/Ps", subtitle = "MK divergence vs polymorphism") +
   pub_theme +
   theme(axis.text = element_text(size = 5), axis.title = element_text(size = 6),
         legend.position = c(0.75, 0.15), legend.text = element_text(size = 4),
