@@ -3097,11 +3097,11 @@ pi_df <- as.data.frame(pi_mat) %>%
          col = factor(col, levels = pool_lab)) %>%
   filter(as.integer(row) >= as.integer(col))
 
-## compact the lower triangle: row r holds r cells, each row shifted half a
-## cell further left so the apex sits centred and the base spans the panel
+## lower triangle: row r keeps its first r cells, left-aligned, so the left
+## edge is vertical and the hypotenuse runs from the 1P cell down to 4W
 pi_df <- pi_df %>%
   mutate(r_i = as.integer(row), c_i = as.integer(col),
-         xi = c_i + (length(pool_lab) - r_i) / 2,
+         xi = c_i,
          yi = length(pool_lab) + 1 - r_i)
 
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
@@ -3140,7 +3140,7 @@ fst_df <- fst_mat %>%
 
 fst_df <- fst_df %>%
   mutate(r_i = as.integer(fst), c_i = as.integer(col),
-         xi = c_i + (length(pool_lab) - r_i) / 2,
+         xi = c_i,
          yi = length(pool_lab) + 1 - r_i)
 
 fst_cut <- stats::quantile(fst_df$Fst, 0.55, na.rm = TRUE)
