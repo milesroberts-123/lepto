@@ -2904,7 +2904,10 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
+  ## so positional labels attached white to the Fst trace and vice versa
   scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey60", `1v2` = "black"),
+                      breaks = c("1", "2", "1v2"),
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
