@@ -3437,7 +3437,8 @@ if (!requireNamespace("maps", quietly = TRUE)) {
                      aes(decimalLongitude, decimalLatitude, fill = after_stat(count)),
                      binwidth = c(0.2, 0.2), alpha = 0.9, inherit.aes = FALSE) +
           scale_fill_gradient(low = "#FBE4EC", high = "#8B0033",
-                              name = "records", trans = "sqrt")
+                              name = "records", trans = "sqrt",
+                              breaks = c(0, 250, 500))
       } else {
         p_range <- p_range +
           geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
@@ -3456,7 +3457,7 @@ if (!requireNamespace("maps", quietly = TRUE)) {
           legend.position = "bottom", legend.direction = "horizontal",
           legend.title = element_text(size = 6),
           legend.text = element_text(size = 5),
-          legend.key.width = unit(4, "mm"), legend.key.height = unit(2, "mm"),
+          legend.key.width = unit(8, "mm"), legend.key.height = unit(2.5, "mm"),
           plot.margin = margin(1, 1, 1, 1, "mm"))
 }
 
