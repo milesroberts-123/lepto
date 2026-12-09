@@ -14,8 +14,7 @@
 # more than one set should be compared before interpreting recent dynamics.
 
 import os
-
-from snakemake.io import glob_wildcards
+import re
 
 
 rule msmc2_faidx:
@@ -221,10 +220,15 @@ checkpoint msmc2_bootstrap_resample:
 
 
 def msmc2_bootstrap_reps(wildcards):
-    """List the per-replicate msmc2 results written under the checkpoint."""
+    """List the per-replicate msmc2 results written under the checkpoint.
+
+    os.listdir rather than glob_wildcards: glob matches recursively into the
+    replicate directories and yields paths instead of bare replicate numbers.
+    """
     reps_dir = checkpoints.msmc2_bootstrap_resample.get(**wildcards).output[0]
     reps = sorted(
-        glob_wildcards(os.path.join(reps_dir, "rep_{rep}")).rep,
+        (m.group(1) for m in (re.fullmatch(r"rep_(\d+)", n)
+                              for n in os.listdir(reps_dir)) if m),
         key=int,
     )
     return expand(
