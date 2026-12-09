@@ -28,7 +28,7 @@ set-threads:
   panther_hmmsearch: 8
   orthofinder_run: 32
   msmc2_run: 4
-  msmc2_bootstrap_rep: 4
+  msmc2_bootstrap_rep: 8
   featurecounts_run: 4
   braker_featurecounts_run: 4
   minimap2_asm_paf: 16
@@ -199,7 +199,10 @@ set-resources:
     cpus_per_task: 1
     runtime: 180
   msmc2_bootstrap_rep:
-    cpus_per_task: 4
+    # each replicate reads ~3 Gb of resampled multihetsep (30 pseudo-chromosomes
+    # x 20 chunks x 5 Mb); at 4 cores (16 GB derived on savio4_htc) msmc2 was
+    # killed mid-run, 8 cores gives 32 GB
+    cpus_per_task: 8
     runtime: 480
   msmc2_bootstrap_collect:
     cpus_per_task: 1
