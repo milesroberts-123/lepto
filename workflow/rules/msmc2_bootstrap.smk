@@ -44,20 +44,26 @@ def msmc2_bootstrap_reps(wildcards):
     replicate directories and yields paths instead of bare replicate numbers.
     """
     reps_dir = checkpoints.msmc2_bootstrap_resample.get(**wildcards).output[0]
-    reps = sorted(
-        (m.group(1) for m in (re.fullmatch(r"rep_(\d+)", n)
-                              for n in os.listdir(reps_dir)) if m),
-        key=int,
-    )
-    return expand(
-        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}"
-        "/reps/rep_{rep}/msmc2.final.txt",
-        mask=wildcards.mask,
-        pset=wildcards.pset,
-        variant=wildcards.variant,
-        backbone=wildcards.backbone,
-        rep=reps,
-    )
+    # the checkpoint output keeps the resampling job in the DAG even before the
+    # replicate directories exist; without it a missing directory would make
+    # this function raise at DAG-build time
+    deps = [reps_dir]
+    if os.path.isdir(reps_dir):
+        reps = sorted(
+            (m.group(1) for m in (re.fullmatch(r"rep_(\d+)", n)
+                                  for n in os.listdir(reps_dir)) if m),
+            key=int,
+        )
+        deps += expand(
+            "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}"
+            "/reps/rep_{rep}/msmc2.final.txt",
+            mask=wildcards.mask,
+            pset=wildcards.pset,
+            variant=wildcards.variant,
+            backbone=wildcards.backbone,
+            rep=reps,
+        )
+    return deps
 
 
 rule msmc2_bootstrap_rep:
