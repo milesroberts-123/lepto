@@ -2393,6 +2393,8 @@ dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-m
   filter(dS > 0.01, dS < 1) |>
   mutate(gene = gsub("ingroup.", "", inseq))
 
+pnps <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/2026-12-08/PnPs_Pn.csv")
+
 panther_hits <- panther_hap1 |>
   filter(full.evalue < 1e-50) |>
   select(gene, PANTHER.family) |>

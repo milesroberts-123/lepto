@@ -293,7 +293,7 @@ set-resources:
     runtime: 120
   vigs_locate:
     cpus_per_task: 8
-    runtime: 120
+    runtime: 360
   vigs_mummer:
     # MUMmer4 builds a suffix array over the 424 Mb CDS set: a few GB for the
     # array plus overhead. 8 cores -> 32 GB of derived memory on savio4_htc.

@@ -57,7 +57,7 @@ rule msmc2_cds_mask:
         mkdir -p results/msmc2/masks/cds
         # degenotate writes one line per base; collapse to intervals once so
         # the per-contig mask subsetting does not re-read 87M lines 700 times
-        zcat {input} \\
+        cat {input} \\
             | sort -k1,1 -k2,2n --parallel={threads} \\
             | bedtools merge -i - \\
             | gzip -c > {output}
