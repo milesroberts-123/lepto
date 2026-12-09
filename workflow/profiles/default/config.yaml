@@ -27,6 +27,8 @@ set-threads:
   bwa_mem: 8
   panther_hmmsearch: 8
   orthofinder_run: 32
+  msmc2_run: 4
+  msmc2_bootstrap_rep: 4
   featurecounts_run: 4
   braker_featurecounts_run: 4
   minimap2_asm_paf: 16
@@ -42,7 +44,6 @@ set-threads:
   grenedalf_fst_interval: 8
   grenedalf_fst_genome: 8
   sourmash_sketch: 1
-  msmc2_run: 4
   seqkit_sliding: 4
   minimap2_svim_asm: 16
   samtools_sort_svim: 2
@@ -194,9 +195,15 @@ set-resources:
   msmc2_run:
     cpus_per_task: 4
     runtime: 1440
-  msmc2_bootstrap:
+  msmc2_bootstrap_resample:
+    cpus_per_task: 1
+    runtime: 180
+  msmc2_bootstrap_rep:
     cpus_per_task: 4
-    runtime: 2880
+    runtime: 480
+  msmc2_bootstrap_collect:
+    cpus_per_task: 1
+    runtime: 20
   seqkit_sliding:
     cpus_per_task: 4
     runtime: 60

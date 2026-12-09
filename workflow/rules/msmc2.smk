@@ -13,6 +13,10 @@
 # windows; the recent-peak artefact of PSMC/MSMC2 is parameter dependent, so
 # more than one set should be compared before interpreting recent dynamics.
 
+import os
+
+from snakemake.io import glob_wildcards
+
 
 rule msmc2_faidx:
     input:
@@ -183,35 +187,91 @@ rule msmc2_run:
         for f in {input}; do
             if [ -s "$f" ]; then inputs="$inputs $f"; fi
         done
-        {params.binary} -I 0-1 -t {threads} -p {params.p} -o {params.prefix} $inputs
+        {params.binary} -I 0-1 -t {threads} -p "{params.p}" -o {params.prefix} $inputs
         """
 
 
-rule msmc2_bootstrap:
+checkpoint msmc2_bootstrap_resample:
     input:
         msmc2_inputs
     output:
-        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.bootstrap.txt"
+        directory("results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/reps")
+    conda: "../envs/msmc2.yaml"
     params:
-        binary=config["msmc2_binary"],
         bootstrap=config["msmc2_bootstrap"],
         reps=config["msmc2_bootstrap_reps"],
-        p=lambda wildcards: config["msmc2_psets"][wildcards.pset],
         prefix=lambda wildcards: (
             f"results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/"
-            f"{wildcards.variant}_vs_{wildcards.backbone}/reps")
+            f"{wildcards.variant}_vs_{wildcards.backbone}/reps/rep")
     shell:
         """
-        mkdir -p results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/{wildcards.variant}_vs_{wildcards.backbone}
+        set -euo pipefail
+        # no replicates requested is a configuration error, not an empty result
+        if [ "{params.reps}" -lt 1 ]; then
+            echo "msmc2_bootstrap_reps is {params.reps}; set it to >= 1 in config/config.yaml" >&2
+            exit 1
+        fi
+        mkdir -p {output}
         inputs=""
         for f in {input}; do
             if [ -s "$f" ]; then inputs="$inputs $f"; fi
         done
         python {params.bootstrap} -n {params.reps} {params.prefix} $inputs
-        : > {output}
-        for d in {params.prefix}_*/; do
-            rep=$(basename "$d")
-            {params.binary} -I 0-1 -t {threads} -p {params.p} -o "$d/msmc2" "$d"/*multihetsep*.txt
-            awk -v r="$rep" 'NR>1 {{print r"\\t"$0}}' "$d/msmc2.final.txt" >> {output}
+        """
+
+
+def msmc2_bootstrap_reps(wildcards):
+    """List the per-replicate msmc2 results written under the checkpoint."""
+    reps_dir = checkpoints.msmc2_bootstrap_resample.get(**wildcards).output[0]
+    reps = sorted(
+        glob_wildcards(os.path.join(reps_dir, "rep_{rep}")).rep,
+        key=int,
+    )
+    return expand(
+        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}"
+        "/reps/rep_{rep}/msmc2.final.txt",
+        mask=wildcards.mask,
+        pset=wildcards.pset,
+        variant=wildcards.variant,
+        backbone=wildcards.backbone,
+        rep=reps,
+    )
+
+
+rule msmc2_bootstrap_rep:
+    # one msmc2 run per resampled replicate; each replicate is its own job, so
+    # Slurm schedules them independently instead of serialising inside one task
+    input:
+        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/reps/rep_{rep}/bootstrap_multihetsep.chr1.txt"
+    output:
+        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/reps/rep_{rep}/msmc2.final.txt"
+    conda: "../envs/msmc2.yaml"
+    params:
+        binary=config["msmc2_binary"],
+        p=lambda wildcards: config["msmc2_psets"][wildcards.pset],
+        prefix=lambda wildcards: (
+            f"results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/"
+            f"{wildcards.variant}_vs_{wildcards.backbone}/reps/rep_{wildcards.rep}/msmc2")
+    shell:
+        """
+        {params.binary} -I 0-1 -t {threads} -p "{params.p}" -o {params.prefix} \
+            results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/{wildcards.variant}_vs_{wildcards.backbone}/reps/rep_{wildcards.rep}/bootstrap_multihetsep.chr*.txt
+        """
+
+
+rule msmc2_bootstrap_collect:
+    input:
+        msmc2_bootstrap_reps
+    output:
+        "results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.bootstrap.txt"
+    conda: "../envs/bedtools.yaml"
+    shell:
+        """
+        set -euo pipefail
+        : > {output}.tmp
+        for f in {input}; do
+            rep=$(basename "$(dirname "$f")")
+            awk -v r="$rep" 'NR>1 {{print r"\\t"$0}}' "$f" >> {output}.tmp
         done
+        mv {output}.tmp {output}
         """

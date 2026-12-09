@@ -58,12 +58,25 @@ mask x parameter-set combination.
 
 ## Bootstrap
 
-`config["msmc2_bootstrap_reps"]` > 0 enables `msmc2_bootstrap_all`, which
-resamples 5 Mb chunks with `multihetsep_bootstrap.py`, reruns msmc2 on each
-replicate, and writes a long table (`rep`, `time_index`,
-`left_time_boundary`, `right_time_boundary`, `lambda`) for confidence bands.
-Leave it at 0 while iterating; the rule reuses the existing multihetsep and is
-independent of the main run.
+`msmc2_bootstrap_all` resamples 5 Mb chunks with `multihetsep_bootstrap.py` and
+writes a long table (`rep`, `time_index`, `left_time_boundary`,
+`right_time_boundary`, `lambda`) for confidence bands. It is split into three
+rules so the replicates are separate Slurm jobs:
+
+| rule | role |
+| --- | --- |
+| `msmc2_bootstrap_resample` (checkpoint) | writes `reps/rep_{N}/bootstrap_multihetsep.chr*.txt` |
+| `msmc2_bootstrap_rep` | one msmc2 run per replicate, fanned out by the checkpoint |
+| `msmc2_bootstrap_collect` | concatenates the replicates into `msmc2.bootstrap.txt` |
+
+`config["msmc2_bootstrap_reps"]` sets the number of replicates; it must be at
+least 1, otherwise the resample job exits with an explicit message rather than
+producing an empty table. Threads come from the profile
+(`set-threads: msmc2_bootstrap_rep: 4`), so each replicate uses the 4 CPUs the
+job requests.
+
+The first dry run after enabling the bootstrap shows only the checkpoint; the
+per-replicate jobs appear once it has run (standard checkpoint behaviour).
 
 ## Targets
 

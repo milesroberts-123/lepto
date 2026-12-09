@@ -95,6 +95,8 @@ wildcard_constraints:
     # msmc2 mask label and parameter-set label (see config["msmc2_masks"],
     # config["msmc2_psets"]); both appear as path segments
     mask="|".join(config["msmc2_masks"]),
+    # msmc2 bootstrap replicate label (reps/rep_{rep})
+    rep="[0-9]+",
     pset="|".join(config["msmc2_psets"].keys()),
 
 rule all:
