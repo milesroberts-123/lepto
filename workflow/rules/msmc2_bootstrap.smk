@@ -82,8 +82,18 @@ rule msmc2_bootstrap_rep:
             f"{wildcards.variant}_vs_{wildcards.backbone}/reps/rep_{wildcards.rep}/msmc2")
     shell:
         """
-        {params.binary} -I 0-1 -t {threads} -p "{params.p}" -o {params.prefix} \
-            results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/{wildcards.variant}_vs_{wildcards.backbone}/reps/rep_{wildcards.rep}/bootstrap_multihetsep.chr*.txt
+        set -euo pipefail
+        # a bootstrap chunk with no heterozygous site is written as an empty
+        # file, and msmc2 aborts on an empty input; skip those, as msmc2_run does
+        inputs=""
+        for f in results/msmc2/bootstrap/{wildcards.mask}/{wildcards.pset}/{wildcards.variant}_vs_{wildcards.backbone}/reps/rep_{wildcards.rep}/bootstrap_multihetsep.chr*.txt; do
+            if [ -s "$f" ]; then inputs="$inputs $f"; fi
+        done
+        if [ -z "$inputs" ]; then
+            echo "no non-empty bootstrap multihetsep for replicate {wildcards.rep}" >&2
+            exit 1
+        fi
+        {params.binary} -I 0-1 -t {threads} -p "{params.p}" -o {params.prefix} $inputs
         """
 
 
