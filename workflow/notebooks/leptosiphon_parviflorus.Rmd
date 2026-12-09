@@ -1218,18 +1218,37 @@ save_fig(last_plot(), "reference_kmer_histogram", width_mm = 183, height_mm = 14
 
 mu <- 7e-9   # substitute species-appropriate value
 gen <- 1       # substitute species-appropriate value
-dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+
+boot_dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt", col.names = c("b", "time_index", "left_time_boundary", "right_time_boundary", "lambda"))
 
 dat$t <- dat$left_time_boundary/mu*gen
 dat$Ne <- (1/dat$lambda)/(2*mu)
 
-plot_msmc2 <- ggplot(dat, aes(x = t, y = Ne)) +
+boot_dat$t <- boot_dat$left_time_boundary/mu*gen
+boot_dat$Ne <- (1/boot_dat$lambda)/(2*mu)
+
+uncert <- boot_dat |>
+  group_by(time_index) |>
+  summarise(ubi_Ne = quantile(Ne, 0.975),
+            lbi_Ne = quantile(Ne, 0.025),
+            t = median(t))
+
+dat$b <- "xxx"
+
+ggplot(boot_dat, aes(x = t, y = Ne, group = b)) +
   # geom_step keeps the discrete time-window step format characteristic of MSMC
-  geom_step(linewidth = 1) + 
+  geom_step(linewidth = 1, lty = 2, color = "grey", alpha = 0.4) + 
+  geom_step(data = dat, lty = 1) +
+  # geom_ribbon(aes(ymin = lbi_Ne, ymax = ubi_Ne),
+  #             alpha = 0.25, colour = NA) +
+  #geom_step(data = lbi_dat, lty = 2) +
   # Logarithmic scale is standard for genetic timeline visualization
   scale_x_log10() +
   scale_y_log10() +
   labs(x = "Years ago", y = "Ne")
+
+ggsave(paste0("../../results/by-date/", today, "/msmc2.pdf"), height = fig_w_single, width = fig_w_single, units = "mm")
 
 save_plot <- function(plot_obj, plot_name, date, analysis, plot_base_dir, height, width){
   
@@ -1253,7 +1272,7 @@ save_plot <- function(plot_obj, plot_name, date, analysis, plot_base_dir, height
   file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_png)
 }
 
-save_plot(plot_msmc2, "msmc2", today, "msmc2", "../../results/")
+save_plot(plot_msmc2, "msmc2", today, "msmc2", "../../results/", 7, 7)
 
 ```
 
