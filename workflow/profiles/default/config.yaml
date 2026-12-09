@@ -28,6 +28,7 @@ set-threads:
   panther_hmmsearch: 8
   orthofinder_run: 32
   msmc2_run: 4
+  msmc2_cds_mask: 4
   msmc2_bootstrap_rep: 8
   featurecounts_run: 4
   braker_featurecounts_run: 4
