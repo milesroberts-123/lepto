@@ -1220,7 +1220,15 @@ mu <- 7e-9   # substitute species-appropriate value
 gen <- 1       # substitute species-appropriate value
 dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
 
-boot_dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt", col.names = c("b", "time_index", "left_time_boundary", "right_time_boundary", "lambda"))
+boot_file <- "/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt"
+boot_dat <- if (file.exists(boot_file)) {
+  read.table(boot_file, col.names = c("b", "time_index", "left_time_boundary",
+                                      "right_time_boundary", "lambda"))
+} else {
+  data.frame(b = character(), time_index = integer(),
+             left_time_boundary = numeric(), right_time_boundary = numeric(),
+             lambda = numeric())
+}
 
 dat$t <- dat$left_time_boundary/mu*gen
 dat$Ne <- (1/dat$lambda)/(2*mu)
@@ -1236,7 +1244,7 @@ uncert <- boot_dat |>
 
 dat$b <- "xxx"
 
-ggplot(boot_dat, aes(x = t, y = Ne, group = b)) +
+plot_msmc2 <- ggplot(boot_dat, aes(x = t, y = Ne, group = b)) +
   # geom_step keeps the discrete time-window step format characteristic of MSMC
   geom_step(linewidth = 1, lty = 2, color = "grey", alpha = 0.4) + 
   geom_step(data = dat, lty = 1) +
@@ -3099,9 +3107,9 @@ cat("wrote", fig2_file, "\n")
 #   A  reserved (blank) panel
 #   B  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
 #   C  4-fold Fst heatmap
-#   D  LD decay: r2 vs distance, 50 kb windows, pool 1
-#   E  pi4 vs mean LD r2 per window
-#   F  dN/dS (hap1 vs hap2) vs Pn/Ps (pink vs white polymorphism)
+#   D  MSMC2 demographic history (callable mask, bootstrap envelope)
+#   E  LD decay: r2 vs distance, 50 kb windows, pool 1
+#   F  pi4 vs mean LD r2 per window
 #
 # Panels read their inputs directly so this section does not depend on the
 # exploration chunks above having been run in order.
@@ -3219,7 +3227,56 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
         legend.text = element_text(size = 4),
         plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
-## ---- D: LD decay --------------------------------------------------------
+## ---- D: MSMC2 demographic history ---------------------------------------
+
+## point estimate plus a stepped block-bootstrap envelope for the genome-wide
+## callable mask; scaling matches the standalone msmc2 chunk (mu, gen)
+mu_msmc  <- 7e-9
+gen_msmc <- 1
+msmc_f <- "../results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt"
+msmc_boot_f <- "../results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt"
+
+if (!file.exists(msmc_f)) {
+  p_d_msmc <- ggplot() + theme_void()
+} else {
+  msmc <- fread(msmc_f)
+  msmc[, `:=`(t = left_time_boundary / mu_msmc * gen_msmc,
+              Ne = (1 / lambda) / (2 * mu_msmc))]
+
+  d_sub <- NULL
+  p_d_msmc <- ggplot(msmc, aes(x = t, y = Ne))
+
+  if (file.exists(msmc_boot_f)) {
+    msmc_boot <- fread(msmc_boot_f,
+                       col.names = c("rep", "time_index", "left_time_boundary",
+                                     "right_time_boundary", "lambda"))
+    msmc_boot[, `:=`(Ne = (1 / lambda) / (2 * mu_msmc),
+                     t_left = left_time_boundary / mu_msmc * gen_msmc,
+                     t_right = right_time_boundary / mu_msmc * gen_msmc)]
+    msmc_band <- msmc_boot[,
+      .(lo = quantile(Ne, 0.025), hi = quantile(Ne, 0.975),
+        t_left = median(t_left), t_right = median(t_right)),
+      by = time_index]
+    ## geom_rect, not geom_ribbon: each msmc2 estimate is constant over its time
+    ## window, so rectangles keep the hard-edged step shape of the trace
+    p_d_msmc <- p_d_msmc +
+      geom_rect(data = msmc_band,
+                aes(xmin = t_left, xmax = t_right, ymin = lo, ymax = hi),
+                inherit.aes = FALSE, fill = "#C2185B", alpha = 0.18,
+                colour = NA)
+    d_sub <- sprintf("%d bootstrap replicates", uniqueN(msmc_boot$rep))
+  }
+
+  p_d_msmc <- p_d_msmc +
+    geom_step(colour = "#C2185B", linewidth = 0.45) +
+    scale_x_log10() + scale_y_log10() +
+    labs(x = "years ago", y = "Ne", subtitle = d_sub) +
+    pub_theme +
+    theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+          plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
+}
+
+## ---- E: LD decay --------------------------------------------------------
 
 ld_cache <- "../results/ldx/hap2_vs_hap1/1/1_ld_decay_windows_w50000.csv"
 if (!file.exists(ld_cache)) {
@@ -3230,7 +3287,7 @@ if (!file.exists(ld_cache)) {
 ld_bin <- if (length(ld_cache) && !is.na(ld_cache[1]) && file.exists(ld_cache[1])) fread(ld_cache[1]) else NULL
 
 if (is.null(ld_bin)) {
-  p_d <- ggplot() + theme_void()
+  p_e <- ggplot() + theme_void()
 } else {
 ld_curve <- ld_bin %>%
   group_by(bin) %>%
@@ -3245,7 +3302,7 @@ ld_sub <- sprintf("r\u00b2 = %.3f; slope = %.3f [%.3f, %.3f]\np = %.1e, n = %d w
                   ld_sum$r.squared, coef(ld_fit)[2], ld_ci[2, 1], ld_ci[2, 2],
                   ld_sum$coefficients[2, 4], nrow(ld_curve))
 
-p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
+p_e <- ggplot(ld_curve, aes(x = d, y = r2)) +
   geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
   geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
@@ -3256,10 +3313,10 @@ p_d <- ggplot(ld_curve, aes(x = d, y = r2)) +
         plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 }
 
-## ---- E: pi4 vs mean LD --------------------------------------------------
+## ---- F: pi4 vs mean LD --------------------------------------------------
 
 if (is.null(ld_bin)) {
-  p_e <- ggplot() + theme_void()
+  p_f <- ggplot() + theme_void()
 } else {
   win_ld <- ld_bin %>%
     group_by(chrom, win_start) %>%
@@ -3275,7 +3332,7 @@ if (is.null(ld_bin)) {
   f_pi <- pooled_pi_file("four")
 
   if (is.na(f_pi)) {
-    p_e <- ggplot() + theme_void()
+    p_f <- ggplot() + theme_void()
   } else {
     pi_win <- fread(f_pi)
     pi_col <- grep("theta_pi$", names(pi_win), value = TRUE)[1]
@@ -3286,7 +3343,7 @@ if (is.null(ld_bin)) {
     pi_ld2 <- merge(win_ld, pi_win, by = c("chrom", "win_start"))
 
     if (nrow(pi_ld2) < 50) {
-      p_e <- ggplot() + theme_void()
+      p_f <- ggplot() + theme_void()
     } else {
       ## the pooled table must be the pink superpool (1,3,5,7); verify from
       ## the merge table the rule wrote alongside it rather than assuming
@@ -3313,7 +3370,7 @@ if (is.null(ld_bin)) {
           p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
             "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]]))))
       }
-      p_e <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
+      p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
         geom_smooth(method = "lm", colour = "#C2185B", linewidth = 0.4,
                     formula = y ~ x) +
@@ -3324,43 +3381,6 @@ if (is.null(ld_bin)) {
     }
   }
 }
-
-## ---- F: dN/dS vs Pn/Ps --------------------------------------------------
-
-## dnds.tsv is mostly codeml_failed (dN/dS/omega all NA), so take the
-## divergence counts straight from the MK table, which has them populated
-mk <- fread("../results/mk/mk_stats_pooled.tsv")
-pn_col <- grep("^pn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
-ps_col <- grep("^ps$", names(mk), ignore.case = TRUE, value = TRUE)[1]
-dn_col <- grep("^dn$", names(mk), ignore.case = TRUE, value = TRUE)[1]
-ds_col <- grep("^ds$", names(mk), ignore.case = TRUE, value = TRUE)[1]
-
-mk_f <- mk[, .(gene,
-               Pn = as.numeric(get(pn_col)),
-               Ps = as.numeric(get(ps_col)),
-               Dn = as.numeric(get(dn_col)),
-               Ds = as.numeric(get(ds_col)),
-               alpha)]
-mk_f[, omega := Dn / Ds]
-mk_f[, ratio := Pn / Ps]
-mk_f <- mk_f[is.finite(omega) & omega > 0 & is.finite(ratio) & ratio > 0]
-
-f_ct <- suppressWarnings(cor.test(mk_f$omega, mk_f$ratio, method = "spearman"))
-f_sub <- sprintf("Spearman r = %.2f\np = %.1e, n = %d",
-                 unname(f_ct$estimate), f_ct$p.value, nrow(mk_f))
-
-p_f <- ggplot(mk_f, aes(x = omega, y = ratio, colour = alpha > 0)) +
-  geom_point(size = 0.7, alpha = 0.4, stroke = 0) +
-  geom_abline(slope = 1, intercept = 0, linetype = 2, linewidth = 0.25) +
-  scale_x_log10() + scale_y_log10() +
-  scale_colour_manual(values = c(`TRUE` = "#C2185B", `FALSE` = "grey55"),
-                      labels = c("alpha <= 0", "alpha > 0"), name = NULL) +
-  labs(x = "Dn/Ds", y = "Pn/Ps", subtitle = f_sub) +
-  pub_theme +
-  theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
-        legend.position = c(0.75, 0.15), legend.text = element_text(size = 4),
-        legend.key.size = unit(3, "mm"),
-        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
 
 ## ---- assembly -----------------------------------------------------------
 
@@ -3375,7 +3395,7 @@ draw_figure3 <- function() {
          1, 1, "A"),
     list(p_b, 1, 2, "B"),
     list(p_c, 1, 3, "C"),
-    list(p_d, 2, 1, "D"),
+    list(p_d_msmc, 2, 1, "D"),
     list(p_e, 2, 2, "E"),
     list(p_f, 2, 3, "F")
   )
