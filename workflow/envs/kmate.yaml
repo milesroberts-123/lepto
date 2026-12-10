@@ -10,6 +10,9 @@ dependencies:
   # python=3.10: dna_jellyfish is a py3.10 C extension; newer pythons fail
   # at import.
   - python=3.10
+  # the python package shells out to the jellyfish CLI in stage 3; the
+  # bioconda kmate recipe pulled it in as a dependency, a pip install does not
+  - jellyfish=2.3.1
   - pip
   - pip:
       - kmate==0.1.6
