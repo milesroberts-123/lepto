@@ -38,13 +38,20 @@ directory is restored/stored around the job while it is running.
 `jellyfish query` against the shared hash; workers receive only their own
 chunk, so memory does not grow with `N`, and the output is independent of `N`.
 
-**The rule runs one worker**, set by `kmate_workers` in `config/config.yaml`.
-On our panel 16 workers finished the bubble pass at 9,100 bubbles/s (8m30s
-for 4.64 M bubbles) and then hung indefinitely: all 16 workers ended up
-defunct and the parent never exited, leaving 90 of 709 per-sequence TSVs
-written after three hours of wall time (kMate issue #15, 2026-12-09). Stage 4
-single-threaded costs about 1.5-2 h on this panel. Raise `kmate_workers` once
-the hang is fixed upstream.
+`kmate_workers` in `config/config.yaml` sets `N` (16 here). Measured on the
+real `hap2_vs_hap1` panel (4,644,674 bubbles, 90 chromosomes):
+
+| workers | stage 4 | total wall |
+| --- | --- | --- |
+| 16 | 9,231 bubbles/s, 8m23s | 14m16s |
+| 1 | ~1,075 bubbles/s, 72m | 1h18m |
+
+A 16-worker run once hung with all workers defunct and only 90 of 709 TSVs
+written. That was **not** a kMate defect: `build-index` writes its
+`*.tsv.gz.partial` files into the `--out` directory, and that directory is
+Snakemake-managed, so it was restored/stored around the job while the run was
+in flight. The rule now writes the TSVs under `SLURM_TMPDIR` and copies them
+back afterwards, which fixed it (kMate issue #15).
 
 The author's benchmark on a simulated panel matching this one (2.197 Gbp, 709
 sequences, 10.51 M records → 4.64 M bubbles):

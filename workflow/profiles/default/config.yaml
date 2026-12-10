@@ -70,7 +70,7 @@ set-threads:
   vigs_locate: 8
   vigs_mummer: 8
   vigs_map: 4
-  kmate_build_index: 16
+  kmate_build_index: 24
   kmate_build_kmer_pa: 2
   kmate_build_var_pa: 2
   kmate_kmer_db: 4
@@ -315,7 +315,9 @@ set-resources:
     cpus_per_task: 4
     runtime: 240
   kmate_build_index:
-    cpus_per_task: 16
+    # peak RSS is the stage-3 jellyfish count of the ~2 Gbp segment FASTA
+    # (51.3 GB observed on hap2_vs_hap1); 24 cores -> 96 GB of derived memory
+    cpus_per_task: 24
     runtime: 1440
   kmate_build_kmer_pa:
     cpus_per_task: 4

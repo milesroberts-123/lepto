@@ -279,11 +279,11 @@ kmate_k: 31
 kmate_min_ac: 1
 kmate_invariant_margin: 1
 kmate_unit: "chrom"
-# kmate 0.1.6 stage-4 workers. 16 workers finished the bubble pass at
-# 9,100 bubbles/s on hap2_vs_hap1 but the process then hung with all workers
-# defunct (kMate issue #15, 2026-12-09), so the rule defaults to one worker
-# until that is fixed upstream.
-kmate_workers: 1
+# kmate 0.1.6 stage-4 workers. 16 workers do the 4.64 M hap2_vs_hap1 bubbles
+# at 9,231 bubbles/s (8m23s); one worker manages only ~1,075/s (72 min). The
+# earlier hang was the output directory disappearing mid-run, fixed by writing
+# the TSVs under SLURM_TMPDIR, not a worker-pool problem (kMate issue #15).
+kmate_workers: 16
 # kmate_kmer_db sizes its jellyfish hash from the panel k-mer count
 # (kmate 0.1.6 --kmer-pa-prefix); no hash-size key needed
 
