@@ -279,6 +279,11 @@ kmate_k: 31
 kmate_min_ac: 1
 kmate_invariant_margin: 1
 kmate_unit: "chrom"
+# kmate 0.1.6 stage-4 workers. 16 workers finished the bubble pass at
+# 9,100 bubbles/s on hap2_vs_hap1 but the process then hung with all workers
+# defunct (kMate issue #15, 2026-12-09), so the rule defaults to one worker
+# until that is fixed upstream.
+kmate_workers: 1
 # kmate_kmer_db sizes its jellyfish hash from the panel k-mer count
 # (kmate 0.1.6 --kmer-pa-prefix); no hash-size key needed
 

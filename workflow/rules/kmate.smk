@@ -127,7 +127,8 @@ checkpoint kmate_build_index:
     benchmark:
         "benchmarks/kmate/kmate_build_index_{variant}_vs_{backbone}.bench"
     params:
-        k=config["kmate_k"]
+        k=config["kmate_k"],
+        workers=config["kmate_workers"]
     shell:
         """
         # --tmp-dir keeps the jellyfish hash on node-local disk; it is queried
@@ -141,7 +142,7 @@ checkpoint kmate_build_index:
             --out {output}/panel \\
             -k {params.k} \\
             --tmp-dir ${{SLURM_TMPDIR:-/tmp}}/kmate_index \\
-            --workers {threads} \\
+            --workers {params.workers} \\
             --jellyfish-threads {threads} \\
             --progress-every 100000 \\
             --haploid

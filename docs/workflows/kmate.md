@@ -34,8 +34,14 @@ output directory on Lustre.
 `--workers N` splits the bubbles into chunks, each with one bulk
 `jellyfish query` against the shared hash; workers receive only their own
 chunk, so memory does not grow with `N`, and the output is independent of `N`.
-Stage 4 is the bottleneck, so `set-threads` and `cpus_per_task` are both 16 for
-this rule.
+
+**The rule runs one worker**, set by `kmate_workers` in `config/config.yaml`.
+On our panel 16 workers finished the bubble pass at 9,100 bubbles/s (8m30s
+for 4.64 M bubbles) and then hung indefinitely: all 16 workers ended up
+defunct and the parent never exited, leaving 90 of 709 per-sequence TSVs
+written after three hours of wall time (kMate issue #15, 2026-12-09). Stage 4
+single-threaded costs about 1.5-2 h on this panel. Raise `kmate_workers` once
+the hang is fixed upstream.
 
 The author's benchmark on a simulated panel matching this one (2.197 Gbp, 709
 sequences, 10.51 M records → 4.64 M bubbles):
