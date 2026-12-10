@@ -2416,32 +2416,52 @@ print(boot_depth)
 # Dn/Ds - manual method
 
 ```{r}
-dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results/DnDs.txt") |>
+dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/DnDs_hap2_vs_hap1.txt") |>
+  mutate(Transcript = gsub("ingroup.", "", inseq))
+
+pn <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/PnPs_Pn_hap2_vs_hap1.csv")
+
+ps <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/PnPs_Ps_hap2_vs_hap1.csv")
+
+pnps <- pn |>
+  left_join(ps, by = "Transcript")
+
+dnds_pnps <- dnds |>
+  left_join(pnps, by = "Transcript") |>
+  mutate(alpha = 1 - (Ds*Pn)/(Dn*Ps))
+
+dnds_pnps |>
+  filter(!is.na(Pn), !is.na(Ps)) |>
   filter(dS > 0.01, dS < 1) |>
-  mutate(gene = gsub("ingroup.", "", inseq))
+  filter(Dn > 1, Ds > 1) |>
+  filter(Ps > 1, Pn > 1) |>
+  summarize(Pn = sum(Pn),
+            Ps = sum(Ps),
+            Dn = sum(Dn),
+            Ds = sum(Ds),
+            n = n(),
+            alpha = 1 - (Ds*Pn)/(Dn*Ps))
 
-pnps <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/2026-12-08/PnPs_Pn.csv")
-
-panther_hits <- panther_hap1 |>
-  filter(full.evalue < 1e-50) |>
-  select(gene, PANTHER.family) |>
-  distinct()
-
-dnds <- dnds |> left_join(panther_hits, by = "gene")
-
-ggplot(dnds, aes(x = dS, y = dN, color = if_else(PANTHER.family == "PTHR10641", T, F))) +
-  geom_point() +
-  geom_abline(slope = 1, intercept = 0) +
-  labs(x = "dS", y = "dN", color = "R2R3 MYB?")
-
-pos_genes <- dnds |>
-  filter(dN/dS > 1) |>
-  select(gene) |>
-  distinct()
-
-fish_tab <- table(dnds$`dN/dS` > 1, dnds$PANTHER.family == "PTHR19446")
-
-fisher.test(fish_tab)
+# panther_hits <- panther_hap1 |>
+#   filter(full.evalue < 1e-50) |>
+#   select(gene, PANTHER.family) |>
+#   distinct()
+# 
+# dnds <- dnds |> left_join(panther_hits, by = "gene")
+# 
+# ggplot(dnds, aes(x = dS, y = dN, color = if_else(PANTHER.family == "PTHR10641", T, F))) +
+#   geom_point() +
+#   geom_abline(slope = 1, intercept = 0) +
+#   labs(x = "dS", y = "dN", color = "R2R3 MYB?")
+# 
+# pos_genes <- dnds |>
+#   filter(dN/dS > 1) |>
+#   select(gene) |>
+#   distinct()
+# 
+# fish_tab <- table(dnds$`dN/dS` > 1, dnds$PANTHER.family == "PTHR19446")
+# 
+# fisher.test(fish_tab)
 ```
 
 # McDonald-Kreitman tests
@@ -2650,10 +2670,16 @@ ggVennDiagram(x, label_size = 0, edge_size = 0) +
   scale_color_manual(values = rep("black", length(x)))
 
 <<<<<<< Updated upstream
+<<<<<<< Updated upstream
   save_fig(last_plot(), "white_venn_diagram", width_mm = 140, height_mm = 140)
 ``` 
 
 
+=======
+  ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
+```
+ 
+>>>>>>> Stashed changes
 =======
   ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
 ```
