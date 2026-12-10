@@ -14,8 +14,6 @@ gc()
 # set-up
 
 ```{r}
-
-# packages
 library(ggplot2)
 library(tidyverse)
 library(data.table)
@@ -2583,7 +2581,7 @@ target_id <- "g217197.t1"
 vigs_k    <- 19
 min_len   <- 100
 
-mm <- read_mummer(paste0("../results/vigs/mummer_", vigs_k, ".tsv")) |>
+mm <- read_mummer(paste0("../results/vigs/mummer_", vigs_k, "_", target_id, ".tsv")) |>
   mutate(ref_gene = sub("\\..*$", "", ref))
 own_gene <- sub("\\..*$", "", target_id)
 
@@ -2669,22 +2667,9 @@ ggVennDiagram(x, label_size = 0, edge_size = 0) +
   scale_fill_gradient(low = "white", high = "white") +  # same color both ends = uniform
   scale_color_manual(values = rep("black", length(x)))
 
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
   save_fig(last_plot(), "white_venn_diagram", width_mm = 140, height_mm = 140)
 ``` 
 
-
-=======
-  ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
-```
- 
->>>>>>> Stashed changes
-=======
-  ggsave(paste0("../../results/by-date/", today, "/white_venn_diagram.pdf"), width = 6, height = 6)
-```
- 
->>>>>>> Stashed changes
 # Pink/white haplotype mixture in the pink pools
 
 ```{r, pink_white_haplotype_fraction}
