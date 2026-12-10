@@ -2645,6 +2645,38 @@ ggplot() +
   theme_minimal(base_size = 14)
 ```
 
+```{r}
+## Input is the `vigs_locate` rule: `seqkit locate -f <target kmers> <transcriptome>`,
+## one row per (k-mer, hit). Kept alongside the MUMmer path: a clean k-mer is one
+## whose patternName never appears outside the target's own gene.
+sk_vigs <- read.table(
+  paste0("../results/vigs/match_list_", vigs_k, "_", target_id, ".txt"),
+  header = TRUE, colClasses = c(seqID = "character", patternName = "character"))
+
+sk_target <- sk_vigs |> filter(seqID == target_id)
+sk_off    <- sk_vigs |> filter(seqID != target_id)
+
+sk_clean <- sk_target |>
+  filter(!patternName %in% sk_off$patternName) |>
+  arrange(start, end)
+
+## collapse consecutive k-mer starts into stretches; a stretch of n k-mers
+## covers nt_len = n + vigs_k - 1 bases
+sk_stretches <- sk_clean |>
+  distinct(start) |>
+  arrange(start) |>
+  mutate(grp = cumsum(c(1L, diff(start)) != 1L)) |>
+  group_by(grp) |>
+  summarise(nt_start = min(start),
+            nt_end   = max(start) + vigs_k - 1,
+            n_kmer   = n(), .groups = "drop") |>
+  mutate(nt_len = nt_end - nt_start + 1) |>
+  filter(nt_len >= min_len) |>
+  arrange(desc(nt_len))
+
+sk_stretches
+```
+
 # Conceptual diagrams of k-mer arithmetic
 
 ```{r}
