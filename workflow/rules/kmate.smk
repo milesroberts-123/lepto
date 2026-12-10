@@ -130,21 +130,21 @@ checkpoint kmate_build_index:
         k=config["kmate_k"]
     shell:
         """
-        # Stage on node-local disk: build-index puts its jellyfish hash at
-        # <out>_tmp/panel.jf and queries it through an mmap, so on Lustre the
-        # random reads stall for hours (kMate BUILDING_A_PANEL.md, Step 1).
-        # kmate 0.1.2 has no --tmp-dir, so --out itself is redirected and the
-        # per-chromosome TSVs are copied back to the declared output dir.
-        mkdir -p ${{SLURM_TMPDIR:-/tmp}}/kmate_index
+        # --tmp-dir keeps the jellyfish hash on node-local disk; it is queried
+        # through an mmap, so on Lustre the random reads stall for hours.
+        # --workers splits stage 4 (unique k-mer selection) across processes,
+        # one bulk jellyfish query per chunk; output is independent of it.
+        mkdir -p {output}
         kmate build-index \\
             --vcf {input.vcf} \\
             --ref {input.fasta} \\
-            --out ${{SLURM_TMPDIR:-/tmp}}/kmate_index/panel \\
+            --out {output}/panel \\
             -k {params.k} \\
+            --tmp-dir ${{SLURM_TMPDIR:-/tmp}}/kmate_index \\
+            --workers {threads} \\
             --jellyfish-threads {threads} \\
+            --progress-every 100000 \\
             --haploid
-        mkdir -p $(dirname {output})/index && \\
-            cp ${{SLURM_TMPDIR:-/tmp}}/kmate_index/panel_*_kmers.tsv.gz $(dirname {output})/index/
         """
 
 
@@ -204,45 +204,40 @@ rule kmate_build_var_pa:
         """
 
 
+def kmate_kmer_pa_for_db(wildcards):
+    """Panel k-mer matrices the read DB must be restricted to."""
+    chk = checkpoints.kmate_build_index.get(
+        variant=wildcards.variant, backbone=wildcards.backbone)
+    chroms = kmate_chroms_from_checkpoint(chk.output[0])
+    return expand(
+        "results/kmate/{variant}_vs_{backbone}/kmer_pa/kmer_pa_{chrom}.kmer_pa.npz",
+        variant=wildcards.variant, backbone=wildcards.backbone, chrom=chroms)
+
+
 rule kmate_kmer_db:
+    # Counts only the panel's k-mers (kmate 0.1.6 --kmer-pa-prefix): identical
+    # counts to a genome-wide jellyfish count, but memory is bounded by the
+    # panel rather than genome size x depth (24 GB -> 2 GB on the author's
+    # pools). Singleton k-mers must NOT be filtered here: --lower-count 2
+    # zeroes real panel k-mers seen exactly once and biases a low-frequency
+    # haplotype downward (kMate issue #15).
     input:
-        "results/fastp/{ID}.fastq"
+        reads="results/fastp/{ID}.fastq",
+        kmer_pa=kmate_kmer_pa_for_db
     output:
-        temp("results/kmate/kmerdb/{ID}.jf")
+        temp("results/kmate/{variant}_vs_{backbone}/kmerdb/{ID}.jf")
     conda: "../envs/kmate.yaml"
     benchmark:
-        "benchmarks/kmate/kmate_kmer_db_{ID}.bench"
+        "benchmarks/kmate/kmate_kmer_db_{variant}_vs_{backbone}_{ID}.bench"
     params:
-        k=config["kmate_k"],
-        hash_size=config["kmate_hash_size"]
+        prefix="results/kmate/{variant}_vs_{backbone}/kmer_pa/kmer_pa_"
     shell:
         """
-        # jellyfish directly: `kmate build-kmer-db` is a thin wrapper over
-        # `jellyfish count` and exposes none of these switches. Same binary,
-        # same -C canonical hash, same k, so `kmate run --kmer-db` reads it
-        # unchanged.
-        #   --disk        spill partial hashes to disk instead of doubling the
-        #                 table, so peak RSS stays near -s (~4.6 B/entry)
-        #                 instead of growing to hold every distinct k-mer.
-        #   --lower-count 2
-        #                 keep singleton k-mers (pure sequencing error) out of
-        #                 the written DB. This is an output filter, so it is a
-        #                 size/query win, not a memory one.
-        # Do NOT add --bf-size: the one-pass Bloom method needs bf-size ~= the
-        # total k-mer count (~3e11 here), and it reports every surviving count
-        # one lower than actual, which biases kmate's EM weights.
-        # The spill files and the merge happen under SLURM_TMPDIR so only the
-        # finished DB touches Lustre.
-        mkdir -p ${{SLURM_TMPDIR:-/tmp}}/kmerdb
-        zcat -f {input} | jellyfish count \\
-            -m {params.k} \\
-            -s {params.hash_size} \\
-            -t {threads} \\
-            -C \\
-            --disk \\
-            --lower-count 2 \\
-            -o ${{SLURM_TMPDIR:-/tmp}}/kmerdb/{wildcards.ID}.jf /dev/fd/0
-        cp ${{SLURM_TMPDIR:-/tmp}}/kmerdb/{wildcards.ID}.jf {output}
+        kmate build-kmer-db \\
+            --reads {input.reads} \\
+            --out {output} \\
+            --threads {threads} \\
+            --kmer-pa-prefix {params.prefix}
         """
 
 
@@ -257,7 +252,7 @@ rule kmate_run:
         var_called="results/kmate/{variant}_vs_{backbone}/var_pa/var_pa_{chrom}.var_called.npz",
         var_meta="results/kmate/{variant}_vs_{backbone}/var_pa/var_pa_{chrom}.meta.npz",
         reads="results/fastp/{ID}.fastq",
-        jf="results/kmate/kmerdb/{ID}.jf"
+        jf="results/kmate/{variant}_vs_{backbone}/kmerdb/{ID}.jf"
     output:
         tsv=temp("results/kmate/{variant}_vs_{backbone}/{ID}_{chrom}_af.tsv"),
         hnpz="results/kmate/{variant}_vs_{backbone}/{ID}_{chrom}_af.h_per_chrom.npz"
@@ -269,7 +264,6 @@ rule kmate_run:
         var_prefix="results/kmate/{variant}_vs_{backbone}/var_pa/var_pa",
         unit=config["kmate_unit"],
         out_prefix="results/kmate/{variant}_vs_{backbone}/{ID}_{chrom}_af"
-    threads: 8
     shell:
         """
         kmate run \\
@@ -305,7 +299,7 @@ rule kmate_concat:
     # deleted once all chrom runs for the pool are done.
     input:
         tsvs=kmate_concat_inputs,
-        jf="results/kmate/kmerdb/{ID}.jf"
+        jf="results/kmate/{variant}_vs_{backbone}/kmerdb/{ID}.jf"
     output:
         "results/kmate/{variant}_vs_{backbone}/{ID}_af.tsv"
     benchmark:

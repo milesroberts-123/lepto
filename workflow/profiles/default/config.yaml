@@ -70,7 +70,7 @@ set-threads:
   vigs_locate: 8
   vigs_mummer: 8
   vigs_map: 4
-  kmate_build_index: 8
+  kmate_build_index: 16
   kmate_build_kmer_pa: 2
   kmate_build_var_pa: 2
   kmate_kmer_db: 4
@@ -324,15 +324,14 @@ set-resources:
     cpus_per_task: 2
     runtime: 120
   kmate_kmer_db:
-    # jellyfish runs with --disk, so the table is not doubled when it fills:
-    # partial hashes spill and merge, bounding peak RSS near -s 8G (~37 GB,
-    # 2^33 entries x ~4.6 B). 16 cores -> 64 GB derived memory leaves room for
-    # the hash plus spill buffers. Never pass mem_mb on savio4_htc.
-    cpus_per_task: 16
+    # panel-only counts (kmate 0.1.6 --kmer-pa-prefix): the hash holds the
+    # panel's k-mers, not the pool's, so ~2 GB instead of ~24-128 GB. Counts
+    # are identical to a genome-wide count. Never pass mem_mb on savio4_htc.
+    cpus_per_task: 4
     runtime: "max(4*input.size_mb/1024, 240)"
   kmate_run:
-    # loads the ~163 GB jf back in; 48 cores -> 192 GB derived memory
-    cpus_per_task: 16
+    # queries the panel-only read DB (a few GB), so a small job is enough
+    cpus_per_task: 8
     runtime: "max(4*input.size_mb/1024, 480)"
   ldx_run:
     cpus_per_task: 4
