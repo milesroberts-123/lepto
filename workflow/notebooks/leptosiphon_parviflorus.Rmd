@@ -2554,6 +2554,43 @@ save_fig(last_plot(), "mk_alpha_vs_omega", width_mm = 140, height_mm = 120)
 
 # VIGS: virus induced gene silencing
 
+## SEQKIT LOCATE (miles' version)
+
+```{r}
+vigs_k <- 19
+target_id <- "g166636.t1"
+allowed_off_targets <- c("g166644.t1", "g166640.t1")
+
+vigs <- read.table("../results/vigs/match_list_19_g166636.t1.txt", header = T)
+
+target <- vigs |>
+  filter((seqID == target_id) | (seqID %in% allowed_off_targets))
+
+off_target <-  vigs |>
+  filter(seqID != target_id) |>
+  filter(!(seqID %in% allowed_off_targets))
+
+x <- target |> 
+  filter(!(patternName %in% off_target$patternName)) |>
+  arrange(start, end) %>%
+  mutate(diff = c(1, diff(start))) |>
+  filter(diff == 1) |>
+  pull(start)
+
+stretches <- split(x, cumsum(c(1, diff(sort(x)) > 1)))
+
+data.frame(
+  stretch = names(stretches),
+  len = unlist(lapply(stretches, length)),
+  start = unlist(lapply(stretches, min)),
+  end = unlist(lapply(stretches, max))
+)
+
+
+lapply(stretches, min)
+```
+
+## MUMMER
 ```{r}
 ## Input is the `vigs_mummer` rule: `mummer -maxmatch -l <k> -b -n -c` with the
 ## target transcript as query and the whole transcriptome as reference. One row
@@ -2577,13 +2614,17 @@ read_mummer <- function(path) {
   )
 }
 
-target_id <- "g217197.t1"
-vigs_k    <- 19
-min_len   <- 100
+# target_id <- "g217197.t1"
+# vigs_k    <- 19
+# min_len   <- 100
+allowed_off_targets <- c("g166636.t1", "g166640.t1")
 
 mm <- read_mummer(paste0("../results/vigs/mummer_", vigs_k, "_", target_id, ".tsv")) |>
   mutate(ref_gene = sub("\\..*$", "", ref))
 own_gene <- sub("\\..*$", "", target_id)
+
+mm |>
+  mutate()
 
 ## query length comes from the target's own self-match
 qlen <- mm |>
@@ -2595,6 +2636,7 @@ qlen <- mm |>
 ## isoforms share the gene ID so they do not disqualify their own sequence
 blocks <- mm |>
   filter(ref_gene != own_gene) |>
+  filter(!(query %in% allowed_off_targets)) |>
   transmute(start = qry_start, end = qry_start + len - 1) |>
   arrange(start) |>
   mutate(grp = cumsum(start > lag(end, default = -Inf) + 1)) |>
@@ -2646,27 +2688,35 @@ ggplot() +
 ```
 
 ```{r}
+## Input is the `vigs_locate` rule: `seqkit locate -f <target kmers> <transcriptome>`,
+## one row per (k-mer, hit). Kept alongside the MUMmer path: a clean k-mer is one
+## whose patternName never appears outside the target's own gene.
+sk_vigs <- read.table(
+  paste0("../results/vigs/match_list_", vigs_k, "_", target_id, ".txt"),
+  header = TRUE, colClasses = c(seqID = "character", patternName = "character"))
 
-vigs <- read.table("../results/vigs/match_list_19_g217197.t1.txt", header = T)
+sk_target <- sk_vigs |> filter(seqID == target_id)
+sk_off    <- sk_vigs |> filter(seqID != target_id)
 
-target <- vigs |>
-  filter(seqID == "g217197.t1")
-  #filter(seqID == "g166507.t1")
+sk_clean <- sk_target |>
+  filter(!patternName %in% sk_off$patternName) |>
+  arrange(start, end)
 
-off_target <-  vigs |>
-  filter(seqID != "g217197.t1")
-  #filter(seqID != "g166507.t1")
+## collapse consecutive k-mer starts into stretches; a stretch of n k-mers
+## covers nt_len = n + vigs_k - 1 bases
+sk_stretches <- sk_clean |>
+  distinct(start) |>
+  arrange(start) |>
+  mutate(grp = cumsum(c(1L, diff(start)) != 1L)) |>
+  group_by(grp) |>
+  summarise(nt_start = min(start),
+            nt_end   = max(start) + vigs_k - 1,
+            n_kmer   = n(), .groups = "drop") |>
+  mutate(nt_len = nt_end - nt_start + 1) |>
+  filter(nt_len >= min_len) |>
+  arrange(desc(nt_len))
 
-x <- target |> 
-  filter(!(patternName %in% off_target$patternName)) |>
-  arrange(start, end) %>%
-  mutate(diff = c(1, diff(start))) |>
-  filter(diff == 1) |>
-  pull(start)
-
-stretches <- split(x, cumsum(c(1, diff(sort(x)) > 1)))
-
-lapply(stretches, length)
+sk_stretches
 ```
 
 # Conceptual diagrams of k-mer arithmetic

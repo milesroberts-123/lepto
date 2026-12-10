@@ -23,7 +23,7 @@ rule vigs_target:
     input:
         config["vigs_transcriptome_fasta"]
     output:
-        target=temp("results/vigs/target.fasta")
+        target=expand("results/vigs/{target}.fasta", target=vigs_targets)
     log:
         "logs/vigs/target.log"
     conda: "../envs/vigs.yaml"
@@ -65,7 +65,7 @@ rule vigs_kmers:
     # names are the k-mer sequences themselves - bwa mem's QNAME then
     # keys every alignment back to its k-mer.
     input:
-        "results/vigs/target.fasta"
+        expand("results/vigs/{target}.fasta", target=vigs_targets)
     output:
         kmers="results/vigs/kmers.fasta"
     log:
@@ -122,37 +122,4 @@ rule vigs_mummer:
         # -c: report reverse-strand hits with forward-reference query coords
         mummer -maxmatch -l {params.k} -b -n -c -threads {threads} \\
             {input.trans} {input.target} > {output}
-        """
-
-rule vigs_map:
-    # bwa mem over the whole transcriptome; -T k makes every reported
-    # alignment of a k-nt query a full-length exact match (any mismatch
-    # scores below the threshold) and -a reports every locus as its own
-    # record, reverse-strand hits included. samtools sort + index make
-    # a standard coordinate-sorted, indexed BAM for downstream analysis;
-    # each k-mer's records are reunifiable because the QNAME is the
-    # k-mer sequence itself. The index prefix keeps bwa files out of
-    # resources/ and is removed after the run.
-    input:
-        ref=config["vigs_transcriptome_fasta"],
-        target="results/vigs/target.fasta",
-        kmers="results/vigs/kmers.fasta"
-    output:
-        bam="results/vigs/kmers_mapped.bam",
-        bai="results/vigs/kmers_mapped.bam.bai"
-    log:
-        "logs/vigs/map.log"
-    conda: "../envs/vigs.yaml"
-    params:
-        k=config["vigs_k"]
-    shell:
-        """
-        mkdir -p results/vigs logs/vigs
-        bwa index -p results/vigs/.idx {input.ref} > {log} 2>&1
-        bwa mem -a -T {params.k} -k {params.k} -t {threads} \\
-            results/vigs/.idx {input.kmers} 2>> {log} \\
-            | samtools sort -o {output.bam}
-        samtools index {output.bam}
-        rm results/vigs/.idx.amb results/vigs/.idx.ann \\
-            results/vigs/.idx.bwt results/vigs/.idx.pac results/vigs/.idx.sa
         """
