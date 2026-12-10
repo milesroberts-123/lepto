@@ -23,38 +23,14 @@ rule vigs_target:
     input:
         config["vigs_transcriptome_fasta"]
     output:
-        target=expand("results/vigs/{target}.fasta", target=vigs_targets)
+        target=ensure("results/vigs/target_{target}.fasta", non_empty=True)
     log:
-        "logs/vigs/target.log"
+        "logs/vigs/target_{target}.log"
     conda: "../envs/vigs.yaml"
-    params:
-        # Space-joined so a multi-target list stays on one shell line;
-        # printf '%s\n' expands it to one ID per line again.
-        ids=lambda wc: " ".join(vigs_targets)
     shell:
         """
         mkdir -p results/vigs logs/vigs
-        n=$(printf '%s\\n' {params.ids} | grep -c .)
-        if [ "$n" -eq 0 ]; then
-            echo "vigs_target_transcripts is empty: set record IDs in config.yaml" >&2
-            exit 1
-        fi
-        if printf '%s\\n' {params.ids} | sort | uniq -d | grep .; then
-            echo "vigs_target_transcripts contains duplicate IDs" >&2
-            exit 1
-        fi
-        printf '%s\\n' {params.ids} > results/vigs/.target_ids.txt
-        seqkit grep -f results/vigs/.target_ids.txt {input} > {output.target} 2> {log}
-        rm results/vigs/.target_ids.txt
-        ng=$(seqkit seq -n -i {output.target} | wc -l)
-        if [ "$ng" -ne "$n" ]; then
-            echo "targets missing from the transcriptome fasta:" >&2
-            printf '%s\\n' {params.ids} | sort > results/vigs/.ids_sorted.txt
-            seqkit seq -n -i {output.target} | sort > results/vigs/.targets_sorted.txt
-            comm -23 results/vigs/.ids_sorted.txt results/vigs/.targets_sorted.txt >&2
-            rm results/vigs/.ids_sorted.txt results/vigs/.targets_sorted.txt
-            exit 1
-        fi
+        seqkit grep -n -p "{wildcards.target}" {input} > {output.target} 2> {log}
         """
 
 
@@ -65,11 +41,11 @@ rule vigs_kmers:
     # names are the k-mer sequences themselves - bwa mem's QNAME then
     # keys every alignment back to its k-mer.
     input:
-        expand("results/vigs/{target}.fasta", target=vigs_targets)
+        "results/vigs/target_{target}.fasta"
     output:
-        kmers="results/vigs/kmers.fasta"
+        kmers="results/vigs/kmers_{target}.fasta"
     log:
-        "logs/vigs/kmers.log"
+        "logs/vigs/kmers_{target}.log"
     conda: "../envs/kmc.yaml"
     params:
         k=config["vigs_k"]
@@ -91,9 +67,9 @@ rule vigs_kmers:
 rule vigs_locate:
     input:
         trans=config["vigs_transcriptome_fasta"],
-        kmers="results/vigs/kmers.fasta"
+        kmers="results/vigs/kmers_{target}.fasta"
     output:
-        "results/vigs/match_list_" + str(config["vigs_k"]) + "_" + vigs_label + ".txt"
+        "results/vigs/match_list_" + str(config["vigs_k"]) + "_{target}.txt"
     conda: "../envs/vigs.yaml"
     shell:
         "seqkit locate --threads {threads} -f {input.kmers} {input.trans} > {output}"
@@ -108,9 +84,9 @@ rule vigs_mummer:
     # per-stretch bookkeeping lives in the notebook, which reads this tsv.
     input:
         trans=config["vigs_transcriptome_fasta"],
-        target="results/vigs/target.fasta"
+        target="results/vigs/target_{target}.fasta"
     output:
-        "results/vigs/mummer_" + str(config["vigs_k"]) + "_" + vigs_label + ".tsv"
+        "results/vigs/mummer_" + str(config["vigs_k"]) + "_{target}.tsv"
     conda: "../envs/vigs.yaml"
     params:
         k=config["vigs_k"]
@@ -120,6 +96,5 @@ rule vigs_mummer:
         #     hide the repeats that disqualify a target)
         # -b: both strands  -n: ACGT only (ignore N in soft-masked CDS)
         # -c: report reverse-strand hits with forward-reference query coords
-        mummer -maxmatch -l {params.k} -b -n -c -threads {threads} \\
-            {input.trans} {input.target} > {output}
+        mummer -maxmatch -l {params.k} -b -n -c -threads {threads} {input.trans} {input.target} > {output}
         """
