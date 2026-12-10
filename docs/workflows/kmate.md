@@ -26,8 +26,11 @@ kmate build-index --out {output}/panel \
 ```
 
 `SLURM_TMPDIR` is node-local NVMe on Savio, so the `mmap` reads stay on the
-box, while the per-chromosome TSVs are written straight to the declared
-output directory on Lustre.
+box. The per-chromosome TSVs are written under `SLURM_TMPDIR` too and copied
+into the declared output directory only after `build-index` returns: writing
+them straight into that directory failed mid-run with
+`FileNotFoundError: ...panel_<chrom>_kmers.tsv.gz.partial`, because the
+directory is restored/stored around the job while it is running.
 
 ## Parallel stage 4
 

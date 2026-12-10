@@ -135,17 +135,25 @@ checkpoint kmate_build_index:
         # through an mmap, so on Lustre the random reads stall for hours.
         # --workers splits stage 4 (unique k-mer selection) across processes,
         # one bulk jellyfish query per chunk; output is independent of it.
-        mkdir -p {output}
+        # The TSVs are written under SLURM_TMPDIR and copied back only at the
+        # end: writing them straight into the declared directory lost the
+        # directory mid-run (snakemake restores/stores directory outputs around
+        # the job), which killed every worker with FileNotFoundError on its
+        # .tsv.gz.partial file.
+        T=${{SLURM_TMPDIR:-/tmp}}
+        rm -rf $T/kmate_out && mkdir -p $T/kmate_out
         kmate build-index \\
             --vcf {input.vcf} \\
             --ref {input.fasta} \\
-            --out {output}/panel \\
+            --out $T/kmate_out/panel \\
             -k {params.k} \\
-            --tmp-dir ${{SLURM_TMPDIR:-/tmp}}/kmate_index \\
+            --tmp-dir $T/kmate_index \\
             --workers {params.workers} \\
             --jellyfish-threads {threads} \\
             --progress-every 100000 \\
             --haploid
+        mkdir -p {output}
+        cp $T/kmate_out/panel_*_kmers.tsv.gz {output}/
         """
 
 
