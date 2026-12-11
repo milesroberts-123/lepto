@@ -5,3 +5,4 @@ channels:
 dependencies:
   # RNAfold/RNAplfold/RNALfold for the VIGS insert structure checks
   - viennarna=2.6
+  - python=3.12
