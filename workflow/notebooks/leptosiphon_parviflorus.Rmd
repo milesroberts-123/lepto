@@ -3092,7 +3092,8 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
-  labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
+  ## two lines: the panel is narrow, and the full name on one line overflows it
+  labs(x = "pink haplotype\nscaffold 25 (Mb)", y = NULL) +
   pub_theme +
   theme(strip.text = element_text(size = 7, margin = margin(0, 0, 0, 0)),
         axis.text = element_text(size = 7),
