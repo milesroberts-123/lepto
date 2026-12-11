@@ -169,8 +169,7 @@ rule vigs_structure:
                     next
                 }}
                 END {{
-                    if (len == 0) next
-                    printf "%s\t%d\t%.2f\t%.4f\t%.2f\t%.2f\t%.3f\n", w, len, mfe, mfe/len, ens, div, freq
+                    if (len > 0) printf "%s\t%d\t%.2f\t%.4f\t%.2f\t%.2f\t%.3f\n", w, len, mfe, mfe/len, ens, div, freq
                 }}' "${{f}}.fold" >> {output}
             rm -f "${{f}}.fold"
         done
