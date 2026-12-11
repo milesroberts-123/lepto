@@ -2944,7 +2944,7 @@ p_a <- ggplot() +
                linewidth = 0.4, colour = "grey80") +
   geom_segment(data = pbed25,
                aes(x = start, xend = end, y = 0, yend = 0),
-               linewidth = 1.8, colour = "#C2185B") +
+               linewidth = 1.8, colour = "#FF69B4") +
   ## numbered markers instead of gene labels: at this zoom the five loci sit
   ## within a few mm of each other, and the numbers key into the insets below
   geom_point(data = gff_loci_win, aes(x = mid, y = pt_y),
@@ -3021,7 +3021,7 @@ p_models <- ggplot() +
             fill = "grey15", colour = NA) +
   geom_segment(data = km_models,
                aes(x = rel_start, xend = rel_end, y = -0.42, yend = -0.42),
-               colour = "#C2185B", linewidth = 0.9) +
+               colour = "#FF69B4", linewidth = 0.9) +
   facet_wrap(~ gene, nrow = 1, scales = "free_x",
              labeller = as_labeller(model_labs)) +
   ## explicit limits: without them ggplot puts the bars on the panel edge,
@@ -3082,13 +3082,13 @@ kmer_hi <- max(pbed25$end)
 
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
   geom_vline(xintercept = c(kmer_lo, kmer_hi),
-             colour = "#C2185B", linetype = 2, linewidth = 0.35) +
+             colour = "#FF69B4", linetype = 2, linewidth = 0.35) +
   geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
-  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey45", `1v2` = "black"),
+  scale_colour_manual(values = c(`1` = "#FF69B4", `2` = "grey45", `1v2` = "black"),
                       breaks = c("1", "2", "1v2"),
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
@@ -3190,12 +3190,12 @@ expr_long[, tpm := as.numeric(tpm)]
 expr_long[, lg := log2(tpm + 1)]
 expr_long[, lab := paste0(sub("^LP", "", library), " ", color, "\n", tissue)]
 expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
-lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", "#C2185B", "grey40"))])
+lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", "#FF69B4", "grey40"))])
 lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  scale_fill_gradient(low = "white", high = "#C2185B", name = "log2(TPM+1)") +
+  scale_fill_gradient(low = "white", high = "#FF69B4", name = "log2(TPM+1)") +
   labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,
