@@ -52,15 +52,10 @@ rule vigs_kmers:
     shell:
         """
         mkdir -p results/vigs logs/vigs
-        rm -rf results/vigs/.kmc_tmp && mkdir -p results/vigs/.kmc_tmp
-        kmc -k{params.k} -m8 -sm -t{threads} -ci1 -fm \\
-            {input} results/vigs/.kmers_db results/vigs/.kmc_tmp > {log} 2>&1
-        kmc_tools -t{threads} transform results/vigs/.kmers_db dump \\
-            results/vigs/.kmers_dump.txt >> {log} 2>&1
-        awk -F'\\t' '{{print ">" $1 "\\n" $1}}' results/vigs/.kmers_dump.txt > {output.kmers}
-        rm -f results/vigs/.kmers_db.kmc_pre results/vigs/.kmers_db.kmc_suf \\
-            results/vigs/.kmers_dump.txt
-        rm -rf results/vigs/.kmc_tmp
+        rm -rf results/vigs/kmc_tmp_{wildcards.target} && mkdir -p results/vigs/kmc_tmp_{wildcards.target}
+        kmc -k{params.k} -m8 -sm -t{threads} -ci1 -fm {input} results/vigs/kmers_db_{wildcards.target} results/vigs/kmc_tmp_{wildcards.target} > {log} 2>&1
+        kmc_tools -t{threads} transform results/vigs/kmers_db_{wildcards.target} dump results/vigs/kmers_dump_{wildcards.target}.txt >> {log} 2>&1
+        awk -F'\\t' '{{print ">" $1 "\\n" $1}}' results/vigs/kmers_dump_{wildcards.target}.txt > {output.kmers}
         """
 
 
