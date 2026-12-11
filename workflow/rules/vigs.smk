@@ -137,6 +137,46 @@ rule vigs_stats:
         """
 
 
+
+rule vigs_structure:
+    # Folding of each candidate window (single strand, as RNAfold sees it).
+    # mfe_per_nt is the length-normalised stability: very negative values mean a
+    # tightly folded insert that may resist Dicer processing. This is a
+    # comparative filter across windows, not a pass/fail threshold.
+    input:
+        windows="results/vigs/extracted_{k}_{target}",
+    output:
+        tsv="results/vigs/structure_{k}_{target}.tsv",
+    conda: "../envs/viennarna.yaml",
+    shell:
+        """
+        printf 'window\tlen\tmfe\tmfe_per_nt\tens_free_energy\tens_diversity\tmfe_freq\n' > {output}
+        for f in {input.windows}/*.fasta; do
+            [ -e "$f" ] || continue
+            RNAfold -p --noPS < "$f" > "${{f}}.fold" 2>/dev/null
+            awk -v w="$(basename "$f" .fasta)" '
+                /^>/ {{ next }}
+                /^[ACGTUacgtu]+$/ {{ len += length($0); next }}
+                /\( *-?[0-9.]+ *\)$/ {{ s = $0; sub(/.*\( */, "", s); sub(/ *\).*/, "", s); mfe = s; next }}
+                /\[ *-?[0-9.]+ *\]$/ {{ s = $0; sub(/.*\[ */, "", s); sub(/ *\].*/, "", s); ens = s; next }}
+                /frequency of mfe structure/ {{
+                    s = $0
+                    sub(/.*ensemble /, "", s)
+                    split(s, a, ";")
+                    freq = a[1] + 0
+                    sub(/.*diversity /, "", a[2])
+                    div = a[2] + 0
+                    next
+                }}
+                END {{
+                    if (len == 0) next
+                    printf "%s\t%d\t%.2f\t%.4f\t%.2f\t%.2f\t%.3f\n", w, len, mfe, mfe/len, ens, div, freq
+                }}' "${{f}}.fold" >> {output}
+            rm -f "${{f}}.fold"
+        done
+        """
+
+
 rule vigs_homopolymer:
     # Runs of >= 5 identical bases in each window. seqkit locate is
     # case-sensitive, hence -i: BRAKER CDS carries soft-masked lowercase.

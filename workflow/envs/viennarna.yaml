@@ -1,0 +1,7 @@
+name: viennarna
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  # RNAfold/RNAplfold/RNALfold for the VIGS insert structure checks
+  - viennarna=2.6

@@ -169,7 +169,8 @@ rule vigs_all:
     input:
         expand("results/vigs/mummer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
         expand("results/vigs/stats_{k}_{target}.txt",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
-        expand("results/vigs/homopolymer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"])
+        expand("results/vigs/homopolymer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/structure_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"])
 
 rule mcscanx_all:
     input:
