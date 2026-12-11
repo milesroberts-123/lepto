@@ -69,6 +69,7 @@ rule vigs_stretches:
         tsv="results/vigs/stretches_{k}_{target}.tsv",
     conda: "../envs/r_base.yaml",
     params:
+        k=config["vigs_k"],
         min_len=config["vigs_min_stretch_len"],
         exclude=",".join(config.get("vigs_exclude_off_targets", [])),
     script:

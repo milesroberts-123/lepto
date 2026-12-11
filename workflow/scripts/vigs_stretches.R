@@ -20,6 +20,7 @@
 tsv     <- snakemake@input[["tsv"]]
 out     <- snakemake@output[["tsv"]]
 target  <- snakemake@wildcards[["target"]]
+k       <- as.integer(snakemake@params[["k"]])
 min_len <- as.integer(snakemake@params[["min_len"]])
 exclude <- snakemake@params[["exclude"]]
 exclude <- if (is.null(exclude) || !nzchar(exclude)) character(0) else strsplit(exclude, ",")[[1]]
@@ -88,11 +89,23 @@ if (any(r$values)) {
     nt_end   = ends[r$values],
     stringsAsFactors = FALSE
   )
+  ## length of the run of uncovered bases, before any widening
   res$nt_len <- res$nt_end - res$nt_start + 1L
-  ## k-mer starts fully inside the stretch, for reference
-  res$n_kmer <- pmax(0L, res$nt_len - 18L)
-  res        <- res[res$nt_len > min_len, c("target", "nt_start", "nt_end", "nt_len", "n_kmer")]
-  res        <- res[order(-res$nt_len, res$nt_start), , drop = FALSE]
+  ## k-mer starts fully inside the run, for reference
+  res$n_kmer <- pmax(0L, res$nt_len - (k - 1L))
+  ## the min_len filter applies to clean base sequence, not to the flanks
+  res        <- res[res$nt_len > min_len, , drop = FALSE]
+
+  ## widen each run by k-1 on both sides: the window is then bounded by clean
+  ## k-mer starts rather than by covered bases. No off-target k-mer lies fully
+  ## inside the widened window (any k-mer contained in it starts inside the
+  ## clean run), so this recovers the flanks without admitting a match.
+  res$nt_start <- pmax(1L, res$nt_start - (k - 1L))
+  res$nt_end   <- pmin(qlen, res$nt_end + (k - 1L))
+  res$nt_len   <- res$nt_end - res$nt_start + 1L
+
+  res <- res[, c("target", "nt_start", "nt_end", "nt_len", "n_kmer")]
+  res <- res[order(-res$nt_len, res$nt_start), , drop = FALSE]
 }
 
 dir.create(dirname(out), recursive = TRUE, showWarnings = FALSE)
