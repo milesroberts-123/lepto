@@ -2591,13 +2591,12 @@ lapply(stretches, min)
 ```
 
 ## MUMMER
-```{r}
+```{r mummer}
 ## Input is the `vigs_mummer` rule: `mummer -maxmatch -l <k> -b -n -c` with the
 ## target transcript as query and the whole transcriptome as reference. One row
 ## per maximal exact match (a shared stretch that cannot be extended either
 ## way), which is both smaller and more informative than one row per
 ## (k-mer, hit) from seqkit locate: a match of length L covers L - k + 1 k-mers.
-
 read_mummer <- function(path) {
   lines <- readLines(path)
   lines <- lines[nzchar(trimws(lines))]

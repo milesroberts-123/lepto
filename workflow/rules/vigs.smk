@@ -33,43 +33,6 @@ rule vigs_target:
         seqkit grep -n -p "{wildcards.target}" {input} > {output.target} 2> {log}
         """
 
-
-rule vigs_kmers:
-    # Count the target's k-mers with KMC (fasta input needs -fm; option
-    # flags must precede the file arguments, KMC silently ignores them
-    # otherwise) and dump the distinct k-mers as a FASTA whose read
-    # names are the k-mer sequences themselves - bwa mem's QNAME then
-    # keys every alignment back to its k-mer.
-    input:
-        "results/vigs/target_{target}.fasta"
-    output:
-        kmers="results/vigs/kmers_{target}.fasta"
-    log:
-        "logs/vigs/kmers_{target}.log"
-    conda: "../envs/kmc.yaml"
-    params:
-        k=config["vigs_k"]
-    shell:
-        """
-        mkdir -p results/vigs logs/vigs
-        rm -rf results/vigs/kmc_tmp_{wildcards.target} && mkdir -p results/vigs/kmc_tmp_{wildcards.target}
-        kmc -k{params.k} -m8 -sm -t{threads} -ci1 -fm {input} results/vigs/kmers_db_{wildcards.target} results/vigs/kmc_tmp_{wildcards.target} > {log} 2>&1
-        kmc_tools -t{threads} transform results/vigs/kmers_db_{wildcards.target} dump results/vigs/kmers_dump_{wildcards.target}.txt >> {log} 2>&1
-        awk -F'\\t' '{{print ">" $1 "\\n" $1}}' results/vigs/kmers_dump_{wildcards.target}.txt > {output.kmers}
-        """
-
-
-rule vigs_locate:
-    input:
-        trans=config["vigs_transcriptome_fasta"],
-        kmers="results/vigs/kmers_{target}.fasta"
-    output:
-        "results/vigs/match_list_" + str(config["vigs_k"]) + "_{target}.txt"
-    conda: "../envs/vigs.yaml"
-    shell:
-        "seqkit locate --threads {threads} -f {input.kmers} {input.trans} > {output}"
-
-
 rule vigs_mummer:
     # Maximal exact matches between the target transcript and the whole
     # transcriptome. One row per shared stretch instead of one row per
