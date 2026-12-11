@@ -2872,8 +2872,10 @@ grenedalf path is preferable in principle once `grenedalf_frequency` is given
 ```{r main_figure_2}
 # Composite figure 2: AAA / BCD, 183 x 120 mm (half page).
 #
-#   A  pink-specific k-mer intervals on hap1_scaffold_25 + the five candidate
-#      MYB loci as gene models
+#   A  pink-specific k-mer intervals on hap1_scaffold_25 (one extra Mb either
+#      side, to show the cluster is the only place they map), the five
+#      candidate MYB loci as numbered markers, and below the track one gene
+#      model per locus with the k-mer intervals that fall inside it
 #   B  selection scans on hap1_scaffold_25: pi4, Tajima's D and Fst, raw
 #      points plus a smoother, pink pool 1 against white pool 2
 #   C  MYB orthogroup tree (OG0000978), FastTree of the OrthoFinder MSA
@@ -2922,38 +2924,108 @@ gff_loci[, gene := sub(".*ID=([^;]+).*", "\\1", attrs)]
 
 gff_loci[, mid := (start + end) / 2][order(mid)]
 
-## zoom to the k-mer interval cluster (with 0.2 Mb shoulders); loci outside
-## the window are dropped and reported rather than squashing the axis
-zoom <- c(min(pbed25$start), max(pbed25$end)) + c(-5e4, 5e4)
+## one extra megabase either side of the k-mer cluster: the empty flanks are
+## the point, they show this is the only place on scaffold_25 where
+## pink-specific k-mers map
+zoom <- c(max(0, min(pbed25$start) - 1e6),
+          min(scaf25_len, max(pbed25$end) + 1e6))
 gff_loci_win <- gff_loci[mid >= zoom[1] & mid <= zoom[2]]
 if (nrow(gff_loci_win) < nrow(gff_loci))
   message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
           " loci outside the zoom window")
-gff_loci_win[, lab_y := rep(c(-0.28, -0.58, -0.88), length.out = .N)]
+gff_loci_win[, idx := match(gene, loci)]
 
 p_a <- ggplot() +
   geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
-               linewidth = 0.5, colour = "grey75") +
+               linewidth = 0.4, colour = "grey80") +
   geom_segment(data = pbed25,
                aes(x = start, xend = end, y = 0, yend = 0),
-               linewidth = 1.6, colour = "#C2185B") +
-  geom_point(data = gff_loci_win, aes(x = mid, y = 0),
-             shape = 25, size = 1.6, fill = "black", colour = "black") +
-  geom_segment(data = gff_loci_win,
-               aes(x = mid, xend = mid, y = -0.05, yend = lab_y + 0.12),
-               linewidth = 0.2, colour = "grey40") +
+               linewidth = 1.8, colour = "#C2185B") +
+  ## numbered markers instead of gene labels: at this zoom the five loci sit
+  ## within a few mm of each other, and the numbers key into the insets below
+  geom_point(data = gff_loci_win, aes(x = mid, y = 0.16),
+             shape = 25, size = 1.5, fill = "black", colour = "black") +
   geom_text(data = gff_loci_win,
-            aes(x = mid, y = lab_y, label = gene),
-            hjust = 0.5, size = 2.6, inherit.aes = FALSE) +
+            aes(x = mid, y = 0.30, label = idx),
+            size = 2.2, fontface = "bold", inherit.aes = FALSE) +
+  annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.02,
+           label = "no pink-specific k-mers", size = 1.9,
+           colour = "grey45", fontface = "italic") +
+  annotate("text", x = zoom[2] - diff(zoom) * 0.18, y = 0.02,
+           label = "no pink-specific k-mers", size = 1.9,
+           colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
-  coord_cartesian(ylim = c(-1.1, 0.25), clip = "off") +
+  coord_cartesian(ylim = c(-0.12, 0.42), clip = "off") +
   labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 7),
         axis.title.x = element_text(size = 8),
         axis.line.x = element_line(linewidth = 0.25),
         plot.margin = margin(1, 2, 1, 2))
+
+## ---- A insets: gene models with their pink-specific k-mers -------------
+
+## exon-level models for the numbered loci; the primary transcript of each
+## gene is the one with the most exonic bases
+gff_feat <- fread(
+  cmd = sprintf(
+    "awk -F'\\t' '$1==\"scaffold_25\" && ($3==\"exon\" || $3==\"CDS\") && ($9 ~ /%s/)' ../../resources/annotation/hap1.gff3 | cut -f3,4,5,7,9",
+    paste(loci, collapse = "|")),
+  header = FALSE, sep = "\t", quote = "")
+setnames(gff_feat, c("type", "start", "end", "strand", "attrs"))
+gff_feat[, parent := sub(".*Parent=([^;]+).*", "\\1", attrs)]
+gff_feat[, gene := sub("^.*?(g[0-9]+).*$", "\\1", parent)]
+gff_feat[, tx_bp := sum(end - start + 1), by = parent]
+prim <- gff_feat[, .(parent = parent[which.max(tx_bp)]), by = gene]
+mod <- gff_feat[parent %in% prim$parent & type == "exon"]
+if (nrow(mod) == 0) mod <- gff_feat[parent %in% prim$parent & type == "CDS"]
+
+mod <- merge(mod, gff_loci_win[, .(gene, gstart = start, gend = end,
+                                   idx, len = end - start + 1)],
+             by = "gene")
+mod[, `:=`(rel_start = pmax(start, gstart) - gstart + 1,
+            rel_end   = pmin(end,   gend)   - gstart + 1)]
+
+km_models <- rbindlist(lapply(seq_len(nrow(gff_loci_win)), function(i) {
+  g <- gff_loci_win[i]
+  x <- pbed25[start < g$end & end > g$start]
+  if (!nrow(x)) return(NULL)
+  data.table(gene = g$gene,
+             rel_start = pmax(x$start, g$start) - g$start + 1,
+             rel_end   = pmin(x$end,   g$end)   - g$start + 1)
+}), use.names = TRUE)
+if (is.null(km_models))
+  km_models <- data.table(gene = character(), rel_start = integer(),
+                           rel_end = integer())
+
+gene_axis <- unique(gff_loci_win[, .(gene, idx, len = end - start + 1)])
+gene_axis[, cov := {
+  k <- km_models[gene == .BY$gene]
+  if (nrow(k)) sum(k$rel_end - k$rel_start + 1) / .BY$len else 0
+}, by = gene]
+model_labs <- setNames(
+  sprintf("%d  %s\n%.1f kb \u00b7 %d%% pink k-mer", gene_axis$idx,
+          gene_axis$gene, gene_axis$len / 1000, round(100 * gene_axis$cov)),
+  gene_axis$gene)
+
+p_models <- ggplot() +
+  geom_segment(data = gene_axis, aes(x = 0, xend = len, y = 0, yend = 0),
+               linewidth = 0.3, colour = "grey65") +
+  geom_rect(data = mod,
+            aes(xmin = rel_start, xmax = rel_end, ymin = -0.17, ymax = 0.17),
+            fill = "grey15", colour = NA) +
+  geom_segment(data = km_models,
+               aes(x = rel_start, xend = rel_end, y = 0.34, yend = 0.34),
+               colour = "#C2185B", linewidth = 0.9) +
+  facet_wrap(~ gene, nrow = 1, scales = "free_x",
+             labeller = as_labeller(model_labs)) +
+  labs(x = NULL, y = NULL) +
+  theme_void(base_size = 6) +
+  theme(strip.text = element_text(size = 5.2, lineheight = 0.9,
+                                  margin = margin(0, 0, 0.6, 0)),
+        panel.spacing = unit(1.6, "mm"),
+        plot.margin = margin(0, 2, 0, 2))
 
 ## ---- B: selection scans, pool 1 vs pool 2 -------------------------------
 
@@ -3130,22 +3202,23 @@ fig2_file <- file.path(fig2_dir, "main_figure_2.pdf")
 draw_figure <- function() {
   grid.newpage()
   pushViewport(viewport(layout = grid.layout(
-    3, 3, heights = unit(c(0.26, 0.04, 0.70), "npc"),
+    4, 3, heights = unit(c(0.15, 0.13, 0.03, 0.69), "npc"),
     widths = unit(c(0.30, 0.27, 0.43), "npc"))))
 
-  print(p_a,    vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
-  print(p_scan, vp = viewport(layout.pos.row = 3, layout.pos.col = 1))
-  pushViewport(viewport(layout.pos.row = 3, layout.pos.col = 2))
+  print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
+  print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:3))
+  print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
   popViewport()
-  print(p_expr, vp = viewport(layout.pos.row = 3, layout.pos.col = 3))
+  print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                        gp = gpar(fontsize = 11, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag("B", unit(0, "npc"), unit(0.70, "npc") - unit(1, "mm"))
-  tag("C", unit(0.305, "npc"), unit(0.70, "npc") - unit(1, "mm"))
-  tag("D", unit(0.585, "npc"), unit(0.70, "npc") - unit(1, "mm"))
+  tag("B", unit(0, "npc"), unit(0.69, "npc") - unit(1, "mm"))
+  tag("C", unit(0.305, "npc"), unit(0.69, "npc") - unit(1, "mm"))
+  tag("D", unit(0.585, "npc"), unit(0.69, "npc") - unit(1, "mm"))
 
   popViewport()
 }
