@@ -2934,6 +2934,10 @@ if (nrow(gff_loci_win) < nrow(gff_loci))
   message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
           " loci outside the zoom window")
 gff_loci_win[, idx := match(gene, loci)]
+## the three cluster loci sit within ~4 mm at this zoom, so alternate the
+## marker height rather than letting the numbers collide
+gff_loci_win[, lab_y := rep(c(0.30, 0.44), length.out = .N)]
+gff_loci_win[, pt_y := lab_y - 0.14]
 
 p_a <- ggplot() +
   geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
@@ -2943,10 +2947,10 @@ p_a <- ggplot() +
                linewidth = 1.8, colour = "#C2185B") +
   ## numbered markers instead of gene labels: at this zoom the five loci sit
   ## within a few mm of each other, and the numbers key into the insets below
-  geom_point(data = gff_loci_win, aes(x = mid, y = 0.16),
+  geom_point(data = gff_loci_win, aes(x = mid, y = pt_y),
              shape = 25, size = 1.5, fill = "black", colour = "black") +
   geom_text(data = gff_loci_win,
-            aes(x = mid, y = 0.30, label = idx),
+            aes(x = mid, y = lab_y, label = idx),
             size = 2.2, fontface = "bold", inherit.aes = FALSE) +
   annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.12,
            label = "no pink-specific k-mers", size = 1.9,
@@ -2956,7 +2960,7 @@ p_a <- ggplot() +
            colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
-  coord_cartesian(ylim = c(-0.12, 0.42), clip = "off") +
+  coord_cartesian(ylim = c(-0.12, 0.52), clip = "off") +
   labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 7),
@@ -3016,20 +3020,20 @@ p_models <- ggplot() +
             aes(xmin = rel_start, xmax = rel_end, ymin = -0.17, ymax = 0.17),
             fill = "grey15", colour = NA) +
   geom_segment(data = km_models,
-               aes(x = rel_start, xend = rel_end, y = 0.34, yend = 0.34),
+               aes(x = rel_start, xend = rel_end, y = -0.42, yend = -0.42),
                colour = "#C2185B", linewidth = 0.9) +
   facet_wrap(~ gene, nrow = 1, scales = "free_x",
              labeller = as_labeller(model_labs)) +
   ## explicit limits: without them ggplot puts the bars on the panel edge,
   ## where they collide with the strip label
-  coord_cartesian(ylim = c(-0.30, 0.55)) +
+  coord_cartesian(ylim = c(-0.62, 0.30)) +
   labs(x = NULL, y = NULL,
        caption = "exons (black)   pink-specific k-mers (red)") +
   theme_void(base_size = 6) +
   theme(strip.text = element_text(size = 5.2, lineheight = 0.9,
                                   margin = margin(0, 0, 0.6, 0)),
         panel.spacing = unit(1.6, "mm"),
-        plot.caption = element_text(size = 4.8, colour = "grey40", hjust = 0),
+        plot.caption = element_text(size = 4.8, colour = "grey40", hjust = 1),
         plot.caption.position = "plot",
         plot.margin = margin(0, 2, 0, 2))
 
