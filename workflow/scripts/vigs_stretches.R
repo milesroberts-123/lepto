@@ -2,22 +2,24 @@
 ## Clean-stretch finder for VIGS target design.
 ##
 ## Input is a mummer -maxmatch table (query = one target transcript, reference =
-## the whole transcriptome). One row per maximal exact match of length >= k, so
-## a match of length L covers L - k + 1 k-mer starts of the query.
+## the whole transcriptome). Every match outside the target's own gene is
+## converted to the interval of target bases it covers; a base is usable only
+## if no such interval contains it. Runs of usable bases longer than min_len are
+## the candidate inserts.
 ##
-## A k-mer start is usable only if no maximal match to a transcript outside the
-## target's own gene covers it; the runs of usable starts are the candidate
-## inserts. Coordinates are 1-based inclusive, matching `seqkit subseq -r`.
+## This is the base-coverage criterion: it is stricter than testing whether a
+## 19-mer starts at a position, because a base inside an off-target match is
+## removed even when no queried k-mer begins there. Coordinates are 1-based
+## inclusive, matching `seqkit subseq -r`.
 ##
 ## Run through snakemake's `script:` directive:
 ##   input:  tsv  (mummer table)
 ##   output: tsv  (one row per clean stretch)
-##   params: target, k, min_len, exclude (comma-separated gene IDs, may be "")
+##   params: min_len, exclude (comma-separated gene IDs, may be "")
 
 tsv     <- snakemake@input[["tsv"]]
 out     <- snakemake@output[["tsv"]]
 target  <- snakemake@wildcards[["target"]]
-k       <- as.integer(snakemake@wildcards[["k"]])
 min_len <- as.integer(snakemake@params[["min_len"]])
 exclude <- snakemake@params[["exclude"]]
 exclude <- if (is.null(exclude) || !nzchar(exclude)) character(0) else strsplit(exclude, ",")[[1]]
@@ -54,23 +56,22 @@ self <- mm[gene(mm$ref) == own, , drop = FALSE]
 if (nrow(self) == 0L) stop("no self match for ", target, ": cannot infer query length")
 qlen <- max(self$len)
 
-## ---- positions blocked by any off-target match -----------------------------
-## matches to the target's own gene (other isoforms) are allowed; so is any
+## ---- bases covered by any off-target match --------------------------------
+## matches to the target's own gene (other isoforms) are allowed, as is any
 ## gene listed in vigs_exclude_off_targets
 ok_ref <- gene(mm$ref) == own | gene(mm$ref) %in% gene(exclude)
-blocks <- mm[!ok_ref, , drop = FALSE]
-blocks <- blocks[order(blocks$qry_start), , drop = FALSE]
+off    <- mm[!ok_ref, , drop = FALSE]
 
-blocked <- logical(qlen - k + 1L)
-for (i in seq_len(nrow(blocks))) {
-  lo <- blocks$qry_start[i]
-  hi <- blocks$qry_end[i] - k + 1L
-  if (hi >= lo) blocked[lo:hi] <- TRUE
+covered <- logical(qlen)
+for (i in seq_len(nrow(off))) {
+  lo <- max(1L, off$qry_start[i])
+  hi <- min(qlen, off$qry_end[i])
+  if (hi >= lo) covered[lo:hi] <- TRUE
 }
 
-## ---- runs of unblocked k-mer starts ----------------------------------------
-r     <- rle(blocked)
-ends  <- cumsum(r$lengths)
+## ---- runs of uncovered bases ----------------------------------------------
+r      <- rle(!covered)
+ends   <- cumsum(r$lengths)
 starts <- c(1L, head(ends, -1L) + 1L)
 
 res <- data.frame(
@@ -80,19 +81,20 @@ res <- data.frame(
   nt_len   = integer(0),
   n_kmer   = integer(0)
 )
-if (any(!r$values)) {
+if (any(r$values)) {
   res <- data.frame(
     target   = target,
-    nt_start = starts[!r$values],
-    n_kmer   = r$lengths[!r$values],
+    nt_start = starts[r$values],
+    nt_end   = ends[r$values],
     stringsAsFactors = FALSE
   )
-  res$nt_end <- res$nt_start + res$n_kmer - 1L + k - 1L
   res$nt_len <- res$nt_end - res$nt_start + 1L
-  res        <- res[res$nt_len >= min_len, c("target", "nt_start", "nt_end", "nt_len", "n_kmer")]
+  ## k-mer starts fully inside the stretch, for reference
+  res$n_kmer <- pmax(0L, res$nt_len - 18L)
+  res        <- res[res$nt_len > min_len, c("target", "nt_start", "nt_end", "nt_len", "n_kmer")]
   res        <- res[order(-res$nt_len, res$nt_start), , drop = FALSE]
 }
 
 dir.create(dirname(out), recursive = TRUE, showWarnings = FALSE)
 write.table(res, out, sep = "\t", quote = FALSE, row.names = FALSE)
-message(sprintf("%s: %d clean stretches >= %d nt (qlen %d)", target, nrow(res), min_len, qlen))
+message(sprintf("%s: %d clean stretches > %d nt (qlen %d)", target, nrow(res), min_len, qlen))

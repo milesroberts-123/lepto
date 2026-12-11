@@ -336,7 +336,7 @@ vigs_transcriptome_fasta: "../resources/annotation/LPJR3B1_scaf_hap1.codingseq"
 VIGS_TARGET_TRANSCRIPTS: ["g166636.t1", "g217197.t1", "g166507.t1", "g166551.t1"]
 vigs_k: 19
 # Minimum clean stretch (nt) kept as a VIGS candidate window.
-vigs_min_stretch_len: 250
+vigs_min_stretch_len: 150
 # Off-target transcripts to ignore when computing clean stretches, by gene ID
 # (e.g. the tandem duplicates of a target). Empty means strict: any match to
 # any other gene disqualifies that position.

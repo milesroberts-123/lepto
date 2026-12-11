@@ -69,6 +69,7 @@ set-threads:
   vigs_kmers: 8
   vigs_locate: 8
   vigs_mummer: 8
+  vigs_verify: 8
   vigs_map: 4
   kmate_build_index: 24
   kmate_build_kmer_pa: 2
@@ -308,6 +309,11 @@ set-resources:
   vigs_mummer:
     # MUMmer4 builds a suffix array over the 424 Mb CDS set: a few GB for the
     # array plus overhead. 8 cores -> 32 GB of derived memory on savio4_htc.
+    cpus_per_task: 8
+    runtime: 480
+  vigs_verify:
+    # same mummer suffix array as vigs_mummer, but over all candidate windows at
+    # once. It was OOM-killed at the 1-core default (4 GB), hence 8 cores.
     cpus_per_task: 8
     runtime: 480
   vigs_map:
