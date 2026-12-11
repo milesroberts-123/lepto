@@ -2961,7 +2961,7 @@ p_a <- ggplot() +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
   coord_cartesian(ylim = c(-0.12, 0.52), clip = "off") +
-  labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
+  labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 7),
         axis.title.x = element_text(size = 8),
@@ -3087,12 +3087,12 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
-  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "black", `1v2` = "grey60"),
+  scale_colour_manual(values = c(`1` = "#C2185B", `2` = "grey45", `1v2` = "black"),
                       breaks = c("1", "2", "1v2"),
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
-  labs(x = "hap1_scaffold_25 (Mb)", y = NULL) +
+  labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
   pub_theme +
   theme(strip.text = element_text(size = 7, margin = margin(0, 0, 0, 0)),
         axis.text = element_text(size = 7),
