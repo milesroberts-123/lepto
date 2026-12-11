@@ -335,6 +335,12 @@ ldx_snplist_min_depth: 10
 vigs_transcriptome_fasta: "../resources/annotation/LPJR3B1_scaf_hap1.codingseq"
 VIGS_TARGET_TRANSCRIPTS: ["g166636.t1", "g217197.t1", "g166507.t1", "g166551.t1"]
 vigs_k: 19
+# Minimum clean stretch (nt) kept as a VIGS candidate window.
+vigs_min_stretch_len: 250
+# Off-target transcripts to ignore when computing clean stretches, by gene ID
+# (e.g. the tandem duplicates of a target). Empty means strict: any match to
+# any other gene disqualifies that position.
+vigs_exclude_off_targets: []
 
 # --- BUSCO annotation completeness ---
 # Protein-mode BUSCO over the BRAKER3 annotations (braker_genomes keys).

@@ -164,11 +164,12 @@ include: "rules/tubemap.smk"
 include: "rules/mk.smk"
 
 rule vigs_all:
+    # mummer table per target, plus the extracted candidate windows with their
+    # re-verification, seqkit stats and homopolymer tables
     input:
-        expand("results/vigs/match_list_{k}_{target}.txt",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
         expand("results/vigs/mummer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
-        #"results/vigs/kmers_mapped.bam",
-        #"results/vigs/kmers_mapped.bam.bai"
+        expand("results/vigs/stats_{k}_{target}.txt",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/homopolymer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"])
 
 rule mcscanx_all:
     input:

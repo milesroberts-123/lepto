@@ -1,0 +1,7 @@
+name: r_base
+channels:
+  - conda-forge
+dependencies:
+  # base R only: vigs_stretches.R uses no packages, so this env stays small
+  # and is only needed for the VIGS stretch finder.
+  - r-base=4.4
