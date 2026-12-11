@@ -2948,10 +2948,10 @@ p_a <- ggplot() +
   geom_text(data = gff_loci_win,
             aes(x = mid, y = 0.30, label = idx),
             size = 2.2, fontface = "bold", inherit.aes = FALSE) +
-  annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.02,
+  annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.12,
            label = "no pink-specific k-mers", size = 1.9,
            colour = "grey45", fontface = "italic") +
-  annotate("text", x = zoom[2] - diff(zoom) * 0.18, y = 0.02,
+  annotate("text", x = zoom[2] - diff(zoom) * 0.18, y = 0.12,
            label = "no pink-specific k-mers", size = 1.9,
            colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
@@ -3000,10 +3000,10 @@ if (is.null(km_models))
                            rel_end = integer())
 
 gene_axis <- unique(gff_loci_win[, .(gene, idx, len = end - start + 1)])
-gene_axis[, cov := {
-  k <- km_models[gene == .BY$gene]
-  if (nrow(k)) sum(k$rel_end - k$rel_start + 1) / .BY$len else 0
-}, by = gene]
+km_cov <- km_models[, .(covered = sum(rel_end - rel_start + 1)), by = gene]
+gene_axis <- merge(gene_axis, km_cov, by = "gene", all.x = TRUE)
+gene_axis[is.na(covered), covered := 0]
+gene_axis[, cov := covered / len]
 model_labs <- setNames(
   sprintf("%d  %s\n%.1f kb \u00b7 %d%% pink k-mer", gene_axis$idx,
           gene_axis$gene, gene_axis$len / 1000, round(100 * gene_axis$cov)),
@@ -3020,11 +3020,17 @@ p_models <- ggplot() +
                colour = "#C2185B", linewidth = 0.9) +
   facet_wrap(~ gene, nrow = 1, scales = "free_x",
              labeller = as_labeller(model_labs)) +
-  labs(x = NULL, y = NULL) +
+  ## explicit limits: without them ggplot puts the bars on the panel edge,
+  ## where they collide with the strip label
+  coord_cartesian(ylim = c(-0.30, 0.55)) +
+  labs(x = NULL, y = NULL,
+       caption = "exons (black)   pink-specific k-mers (red)") +
   theme_void(base_size = 6) +
   theme(strip.text = element_text(size = 5.2, lineheight = 0.9,
                                   margin = margin(0, 0, 0.6, 0)),
         panel.spacing = unit(1.6, "mm"),
+        plot.caption = element_text(size = 4.8, colour = "grey40", hjust = 0),
+        plot.caption.position = "plot",
         plot.margin = margin(0, 2, 0, 2))
 
 ## ---- B: selection scans, pool 1 vs pool 2 -------------------------------
@@ -3202,7 +3208,7 @@ fig2_file <- file.path(fig2_dir, "main_figure_2.pdf")
 draw_figure <- function() {
   grid.newpage()
   pushViewport(viewport(layout = grid.layout(
-    4, 3, heights = unit(c(0.15, 0.13, 0.03, 0.69), "npc"),
+    4, 3, heights = unit(c(0.15, 0.16, 0.03, 0.66), "npc"),
     widths = unit(c(0.30, 0.27, 0.43), "npc"))))
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
