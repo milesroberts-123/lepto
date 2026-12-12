@@ -3847,3 +3847,104 @@ cat("pink-only:", nrow(snp_out[n_pink > 0 & n_white == 0]),
     " white-only:", nrow(snp_out[n_white > 0 & n_pink == 0]),
     " shared:", nrow(snp_out[n_pink > 0 & n_white > 0]), "\n")
 ```
+
+```{r myb_cluster_linanthus}
+# The MYB tandem array in L. parryae: the seven OG0000978 members sit on one
+# scaffold, spread over ~585 kb. Top panel: the genomic track with one arrow
+# per gene (all on the minus strand, so the arrows point left). Bottom panel:
+# exon models, one row per gene, on a common per-gene scale. A shared genomic
+# scale is not usable here - a 2 kb gene would be 0.8 mm wide.
+
+lin_genes <- c("g297", "g299", "g307", "g308", "g312", "g314", "g315")
+lin_scaffold_lab <- "JALGPY010000001.1"
+
+gff_lin <- fread(
+  cmd = sprintf(
+    "awk -F'\\t' '($3==\"gene\" || $3==\"exon\") && ($9 ~ /%s/)' ../../results/braker/linanthus/braker.gff3 | cut -f1,3,4,5,7,9",
+    paste(lin_genes, collapse = "|")),
+  header = FALSE, sep = "\t", quote = "")
+setnames(gff_lin, c("scaffold", "type", "start", "end", "strand", "attrs"))
+gff_lin[, id     := sub(".*ID=([^;]+).*", "\\1", attrs)]
+gff_lin[, parent := sub(".*Parent=([^;]+).*", "\\1", attrs)]
+
+genes_lin <- gff_lin[type == "gene", .(gene = id, scaffold, start, end, strand)]
+genes_lin[, len := end - start + 1]
+genes_lin <- genes_lin[gene %in% lin_genes]
+
+exons_lin <- gff_lin[type == "exon" & grepl("\\.t1$", parent),
+                     .(tx = parent, start, end)]
+exons_lin[, gene := sub("\\..*$", "", tx)]
+exons_lin <- merge(exons_lin, genes_lin[, .(gene, gstart = start, gend = end,
+                                           len, strand)], by = "gene")
+exons_lin[, `:=`(rs = start - gstart + 1, re = end - gstart + 1)]
+
+## gene order along the scaffold; the top row is the leftmost gene
+ord <- genes_lin[order(start)][, .(gene, len, y = rev(seq_len(.N)))]
+exons_lin <- merge(exons_lin, ord[, .(gene, y)], by = "gene")
+genes_lin <- merge(genes_lin, ord[, .(gene, y)], by = "gene")
+
+span <- c(min(genes_lin$start) - 2e4, max(genes_lin$end) + 2e4)
+tri_w <- diff(span) * 0.005
+tri <- rbindlist(lapply(seq_len(nrow(genes_lin)), function(i) {
+  g <- genes_lin[i]
+  mid <- (g$start + g$end) / 2
+  data.table(gene = g$gene,
+             x = c(mid - tri_w, mid + tri_w, mid + tri_w),
+             y = c(0, 0.22, -0.22))
+}))
+
+p_myb_track <- ggplot() +
+  geom_segment(aes(x = span[1], xend = span[2], y = 0, yend = 0),
+               colour = "grey80", linewidth = 0.4) +
+  geom_polygon(data = tri, aes(x = x, y = y, group = gene), fill = "black") +
+  geom_text(data = genes_lin, aes(x = (start + end) / 2, y = 0.46, label = gene),
+            size = 2.3) +
+  scale_x_continuous(labels = function(x) sprintf("%.2f", x / 1e6),
+                     limits = span, expand = c(0, 0)) +
+  coord_cartesian(ylim = c(-0.45, 0.62), clip = "off") +
+  labs(x = sprintf("L. parryae scaffold %s (Mb)", lin_scaffold_lab), y = NULL) +
+  theme_void(base_size = 7) +
+  theme(axis.text.x = element_text(size = 6.5),
+        axis.title.x = element_text(size = 7.5),
+        axis.line.x = element_line(linewidth = 0.25),
+        plot.margin = margin(1, 12, 1, 2))
+
+p_myb_models <- ggplot() +
+  geom_segment(data = ord, aes(x = 0, xend = len / 1000, y = y, yend = y),
+               colour = "grey60", linewidth = 0.3) +
+  geom_rect(data = exons_lin,
+            aes(xmin = rs / 1000, xmax = re / 1000,
+                ymin = y - 0.17, ymax = y + 0.17),
+            fill = "grey15", colour = NA) +
+  scale_y_continuous(breaks = ord$y,
+                     labels = sprintf("%s (%.1f kb)", ord$gene, ord$len / 1000)) +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x)) +
+  coord_cartesian(xlim = c(0, max(ord$len) / 1000), ylim = c(0.4, nrow(ord) + 0.6)) +
+  labs(x = "position within gene (kb)", y = NULL) +
+  pub_theme +
+  theme(axis.text = element_text(size = 6.5),
+        axis.title = element_text(size = 7.5),
+        panel.grid = element_blank(),
+        plot.margin = margin(2, 12, 1, 2))
+
+myb_file <- file.path("../../results/by-date", today, "myb_cluster_linanthus.pdf")
+dir.create(dirname(myb_file), showWarnings = FALSE, recursive = TRUE)
+
+draw_myb <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(
+    2, 1, heights = unit(c(0.30, 0.70), "npc"))))
+  print(p_myb_track,  vp = viewport(layout.pos.row = 1))
+  print(p_myb_models, vp = viewport(layout.pos.row = 2))
+  popViewport()
+}
+
+cairo_pdf(myb_file, width = 183 / 25.4, height = 100 / 25.4, bg = "white")
+draw_myb()
+invisible(dev.off())
+png(sub("\\.pdf$", ".png", myb_file), width = 183, height = 100,
+    units = "mm", res = 600, bg = "white")
+draw_myb()
+invisible(dev.off())
+cat("wrote", myb_file, "\n")
+```
