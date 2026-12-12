@@ -3860,7 +3860,7 @@ lin_scaffold_lab <- "JALGPY010000001.1"
 
 gff_lin <- fread(
   cmd = sprintf(
-    "awk -F'\\t' '($3==\"gene\" || $3==\"exon\") && ($9 ~ /%s/)' ../../results/braker/linanthus/braker.gff3 | cut -f1,3,4,5,7,9",
+    "awk -F'\\t' '($3==\"gene\" || $3==\"exon\") && ($9 ~ /%s/)' ../results/braker/linanthus/braker.gff3 | cut -f1,3,4,5,7,9",
     paste(lin_genes, collapse = "|")),
   header = FALSE, sep = "\t", quote = "")
 setnames(gff_lin, c("scaffold", "type", "start", "end", "strand", "attrs"))
