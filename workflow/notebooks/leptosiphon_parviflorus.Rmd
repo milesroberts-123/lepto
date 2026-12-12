@@ -3198,12 +3198,17 @@ if (length(ai) > 1) {
 tr <- ladderize(tr)
 cat("tree tips:", Ntip(tr), "\n")
 
-## linanthus is the white haplotype, so it is grey here rather than the
-## magenta used for pink-pool material elsewhere
-clade_cols <- c(arabidopsis = "#1B9E77", hap1 = "#D95F02",
-                hap2 = "#7570B3", linanthus = "grey55")
-tip_clade <- sub("^([a-z0-9]+)[._].*$", "\\1", tr$tip.label)
-tip_col   <- unname(clade_cols[tip_clade])
+## clade styling: hap1 is the pink material (rose), hap2 grey, arabidopsis
+## green, and linanthus an open circle because it is the white haplotype
+clade_fill   <- c(arabidopsis = "#1B9E77", hap1 = "#FF007F",
+                  hap2 = "grey45", linanthus = "white")
+clade_stroke <- c(arabidopsis = "#1B9E77", hap1 = "#FF007F",
+                  hap2 = "grey45", linanthus = "black")
+clade_pch    <- c(arabidopsis = 16, hap1 = 16, hap2 = 16, linanthus = 21)
+tip_clade  <- sub("^([a-z0-9]+)[._].*$", "\\1", tr$tip.label)
+tip_fill   <- unname(clade_fill[tip_clade])
+tip_stroke <- unname(clade_stroke[tip_clade])
+tip_pch    <- unname(clade_pch[tip_clade])
 ## keep the species prefix so each tip reads e.g. "hap1 g166636"
 tr$tip.label <- sub("\\.(t1|[0-9]+)$", "", tr$tip.label)
 tr$tip.label <- sub("^([a-z0-9]+)[._]", "\\1 ", tr$tip.label)
@@ -3217,7 +3222,7 @@ draw_tree_panel <- function() {
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.02,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
-    tiplabels(pch = 16, cex = 0.6, col = tip_col)
+    tiplabels(pch = tip_pch, cex = 0.6, col = tip_stroke, bg = tip_fill)
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
@@ -3227,13 +3232,14 @@ draw_tree_panel <- function() {
          cex = 0.36, adj = c(0, 0.5), xpd = NA)
     ## legend drawn by hand: legend() cannot space four labels inside a
     ## panel this narrow without the columns colliding
-    lg <- names(clade_cols)
+    lg <- names(clade_fill)
     lg_x <- c(0, xl * 1.25)
     lg_y <- c(-0.6, -1.4)
     for (i in seq_along(lg)) {
       xi <- lg_x[(i - 1) %% 2 + 1]
       yi <- lg_y[(i - 1) %/% 2 + 1]
-      points(xi, yi, pch = 16, col = clade_cols[[lg[i]]], cex = 0.5, xpd = NA)
+      points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
+             bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
       text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.38,
            col = "grey20", xpd = NA)
     }
