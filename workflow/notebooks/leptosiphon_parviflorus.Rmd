@@ -3023,7 +3023,7 @@ p_a <- ggplot() +
   coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
   ## the track name sits above the line, left-aligned over the empty flank;
   ## as an axis title it collided with the tick labels in the narrow panel
-  annotate("text", x = zoom[1], y = 0.54,
+  annotate("text", x = zoom[1] + diff(zoom) * 0.055, y = 0.54,
            label = "pink haplotype scaffold 25 (Mb)", hjust = 0, size = 2.8) +
   labs(x = NULL, y = NULL) +
   theme_void(base_size = 7) +
@@ -3220,9 +3220,9 @@ draw_tree_panel <- function() {
     ## x.lim reaches well past the labels so there is a clear margin to the
     ## right of each tip for annotating values (e.g. dN/dS)
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
-         edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.02,
+         edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.035,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
-    tiplabels(pch = tip_pch, cex = 0.6, col = tip_stroke, bg = tip_fill)
+    tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
