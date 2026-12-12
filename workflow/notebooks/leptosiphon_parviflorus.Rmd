@@ -3890,22 +3890,23 @@ tri <- rbindlist(lapply(seq_len(nrow(genes_lin)), function(i) {
   mid <- (g$start + g$end) / 2
   data.table(gene = g$gene,
              x = c(mid - tri_w, mid + tri_w, mid + tri_w),
-             y = c(0, 0.22, -0.22))
+             y = c(0, 0.17, -0.17))
 }))
 
 p_myb_track <- ggplot() +
   geom_segment(aes(x = span[1], xend = span[2], y = 0, yend = 0),
                colour = "grey80", linewidth = 0.4) +
   geom_polygon(data = tri, aes(x = x, y = y, group = gene), fill = "black") +
-  geom_text(data = genes_lin, aes(x = (start + end) / 2, y = 0.46, label = gene),
+  geom_text(data = genes_lin, aes(x = (start + end) / 2, y = 0.40, label = gene),
             size = 2.3) +
+  annotate("text", x = span[2], y = 0.90, hjust = 1, size = 2.6,
+           label = sprintf("L. parryae scaffold %s (Mb)", lin_scaffold_lab)) +
   scale_x_continuous(labels = function(x) sprintf("%.2f", x / 1e6),
                      limits = span, expand = c(0, 0)) +
-  coord_cartesian(ylim = c(-0.45, 0.62), clip = "off") +
-  labs(x = sprintf("L. parryae scaffold %s (Mb)", lin_scaffold_lab), y = NULL) +
+  coord_cartesian(ylim = c(-0.35, 1.00), clip = "off") +
+  labs(x = NULL, y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 6.5),
-        axis.title.x = element_text(size = 7.5),
         axis.line.x = element_line(linewidth = 0.25),
         plot.margin = margin(1, 12, 1, 2))
 
@@ -3933,7 +3934,7 @@ dir.create(dirname(myb_file), showWarnings = FALSE, recursive = TRUE)
 draw_myb <- function() {
   grid.newpage()
   pushViewport(viewport(layout = grid.layout(
-    2, 1, heights = unit(c(0.30, 0.70), "npc"))))
+    2, 1, heights = unit(c(0.34, 0.66), "npc"))))
   print(p_myb_track,  vp = viewport(layout.pos.row = 1))
   print(p_myb_models, vp = viewport(layout.pos.row = 2))
   popViewport()
