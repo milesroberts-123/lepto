@@ -179,7 +179,11 @@ msmc2_masks: ["callable", "cds"]
 # each entry is one msmc2 run over the same multihetsep; more than one entry
 # tests the parameter dependence of the recent-time intervals
 msmc2_psets:
+  # msmc2's 32-segment default, tuned for many haplotypes
   default: "1*2+25*1+1*2+1*3"
+  # 18 segments, the msmc-tools recommendation when the data are a single
+  # chromosome / one haplotype pair: fewer free parameters, less overfitting
+  coarse: "1*2+15*1+1*2"
 msmc2_indel_pad: 5
 # 0 disables the bootstrap rule; set e.g. 20 to run it
 msmc2_bootstrap_reps: 20
