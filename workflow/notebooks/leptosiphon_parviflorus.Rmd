@@ -3007,11 +3007,13 @@ p_a <- ggplot() +
   ## downward triangle beneath it, and a matching upward triangle above the
   ## gene-model facet below. The facets have independent x scales, so a
   ## converging wedge would imply an alignment that does not exist.
+  ## the bracket sits below the track rather than around it: three of the
+  ## five genes are adjacent, and a box drawn over the line hides the k-mers
   geom_rect(data = gff_loci_win,
-            aes(xmin = start, xmax = end, ymin = -0.055, ymax = 0.055),
-            fill = NA, colour = "black", linewidth = 0.3) +
-  geom_point(data = gff_loci_win, aes(x = mid, y = -0.16),
-             shape = 25, size = 1.7, fill = "black", colour = "black") +
+            aes(xmin = start, xmax = end, ymin = -0.115, ymax = -0.055),
+            fill = NA, colour = "grey30", linewidth = 0.25) +
+  geom_point(data = gff_loci_win, aes(x = mid, y = -0.21),
+             shape = 25, size = 1.5, fill = "grey20", colour = "grey20") +
   geom_text(data = gff_loci_win,
             aes(x = lab_x, y = lab_y, label = idx),
             size = 2.2, fontface = "bold", inherit.aes = FALSE) +
@@ -3023,7 +3025,7 @@ p_a <- ggplot() +
            colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
-  coord_cartesian(ylim = c(-0.26, 0.52), clip = "off") +
+  coord_cartesian(ylim = c(-0.30, 0.52), clip = "off") +
   labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 7),
@@ -3472,18 +3474,25 @@ if (!file.exists(msmc_f)) {
       .(lo = quantile(Ne, 0.025), hi = quantile(Ne, 0.975),
         t_left = median(t_left), t_right = median(t_right)),
       by = time_index]
-    ## geom_rect, not geom_ribbon: each msmc2 estimate is constant over its time
-    ## window, so rectangles keep the hard-edged step shape of the trace
+    ## dashed grey step lines at the 2.5 and 97.5 percentiles rather than a
+    ## ribbon: each msmc2 estimate is constant over its time window, and a
+    ## filled band over log axes reads as a smoothed density it is not
+    lo_dt <- rbind(msmc_band[, .(t = t_left, y = lo)],
+                   data.table(t = max(msmc_band$t_right),
+                              y = tail(msmc_band$lo, 1)))
+    hi_dt <- rbind(msmc_band[, .(t = t_left, y = hi)],
+                   data.table(t = max(msmc_band$t_right),
+                              y = tail(msmc_band$hi, 1)))
     p_d_msmc <- p_d_msmc +
-      geom_rect(data = msmc_band,
-                aes(xmin = t_left, xmax = t_right, ymin = lo, ymax = hi),
-                inherit.aes = FALSE, fill = "#C2185B", alpha = 0.18,
-                colour = NA)
+      geom_step(data = lo_dt, aes(x = t, y = y), inherit.aes = FALSE,
+                colour = "grey55", linewidth = 0.3, linetype = "dashed") +
+      geom_step(data = hi_dt, aes(x = t, y = y), inherit.aes = FALSE,
+                colour = "grey55", linewidth = 0.3, linetype = "dashed")
     d_sub <- sprintf("%d bootstrap replicates", uniqueN(msmc_boot$rep))
   }
 
   p_d_msmc <- p_d_msmc +
-    geom_step(colour = "#C2185B", linewidth = 0.45) +
+    geom_step(colour = "#FF007F", linewidth = 0.45) +
     scale_x_log10() + scale_y_log10() +
     labs(x = "years ago", y = "Ne", subtitle = d_sub) +
     pub_theme +
@@ -3519,7 +3528,7 @@ ld_sub <- sprintf("r\u00b2 = %.3f; slope = %.3f [%.3f, %.3f]\np = %.1e, n = %d w
 
 p_e <- ggplot(ld_curve, aes(x = d, y = r2)) +
   geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
-  geom_line(aes(y = pred), colour = "#C2185B", linewidth = 0.4) +
+  geom_line(aes(y = pred), colour = "#FF007F", linewidth = 0.4) +
   scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
   scale_size_area(max_size = 2.0, guide = "none") +
   labs(x = "distance (bp)", y = "r\u00b2", subtitle = ld_sub) +
@@ -3587,7 +3596,7 @@ if (is.null(ld_bin)) {
       }
       p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
-        geom_smooth(method = "lm", colour = "#C2185B", linewidth = 0.4,
+        geom_smooth(method = "lm", colour = "#FF007F", linewidth = 0.4,
                     formula = y ~ x) +
         labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
         pub_theme +
