@@ -3876,7 +3876,10 @@ exons_lin <- gff_lin[type == "exon" & grepl("\\.t1$", parent),
 exons_lin[, gene := sub("\\..*$", "", tx)]
 exons_lin <- merge(exons_lin, genes_lin[, .(gene, gstart = start, gend = end,
                                            len, strand)], by = "gene")
-exons_lin[, `:=`(rs = start - gstart + 1, re = end - gstart + 1)]
+## models are drawn 5'->3': these genes are all on the minus strand, so the
+## coordinate is measured from the gene's right-hand end
+exons_lin[, `:=`(rs = ifelse(strand == "-", gend - end + 1, start - gstart + 1),
+                 re = ifelse(strand == "-", gend - start + 1, end - gstart + 1))]
 
 ## gene order along the scaffold; the top row is the leftmost gene
 ord <- genes_lin[order(start)][, .(gene, len, y = rev(seq_len(.N)))]
@@ -3921,7 +3924,7 @@ p_myb_models <- ggplot() +
                      labels = sprintf("%s (%.1f kb)", ord$gene, ord$len / 1000)) +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x)) +
   coord_cartesian(xlim = c(0, max(ord$len) / 1000), ylim = c(0.4, nrow(ord) + 0.6)) +
-  labs(x = "position within gene (kb)", y = NULL) +
+  labs(x = "position within gene (kb, 5\u2032\u21923\u2032)", y = NULL) +
   pub_theme +
   theme(axis.text = element_text(size = 6.5),
         axis.title = element_text(size = 7.5),
