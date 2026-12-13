@@ -3586,8 +3586,10 @@ if (is.null(ld_bin)) {
 
 draw_figure3 <- function() {
   grid.newpage()
+  ## a thin spacer row keeps the rotated sample labels of the heatmaps off the
+  ## subtitles of the panels below
   pushViewport(viewport(layout = grid.layout(
-    2, 1, heights = unit(c(0.5, 0.5), "npc"))))
+    3, 1, heights = unit(c(0.46, 0.03, 0.51), "npc"))))
 
   ## two rows of two: the heatmaps share the sample axis and sit side by side;
   ## the bottom row gives the trace slightly more room than the scatter, whose
@@ -3598,7 +3600,7 @@ draw_figure3 <- function() {
   print(p_c, vp = viewport(layout.pos.col = 2))
   popViewport(2)
 
-  pushViewport(viewport(layout.pos.row = 2))
+  pushViewport(viewport(layout.pos.row = 3))
   pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.52, 0.48), "npc"))))
   print(p_d_msmc, vp = viewport(layout.pos.col = 1))
   print(p_f,      vp = viewport(layout.pos.col = 2))
@@ -3608,8 +3610,8 @@ draw_figure3 <- function() {
                                         gp = gpar(fontsize = 11, fontface = "bold"))
   tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
   tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("C", unit(1, "mm"),                    unit(0.5, "npc") - unit(1, "mm"))
-  tag2("D", unit(0.52, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
+  tag2("C", unit(1, "mm"),                    unit(0.49, "npc") - unit(1, "mm"))
+  tag2("D", unit(0.52, "npc") + unit(1, "mm"), unit(0.49, "npc") - unit(1, "mm"))
   popViewport()
 }
 
