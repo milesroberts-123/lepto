@@ -3319,14 +3319,15 @@ cat("wrote", fig2_file, "\n")
 ```
 
 ```{r main_figure_3}
-# Composite figure 3: ABC / DEF, 183 x 120 mm.
+# Composite figure 3: AB / CD, 183 x 125 mm.
 #
-#   A  reserved (blank) panel
-#   B  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
-#   C  4-fold Fst heatmap
-#   D  MSMC2 demographic history (callable mask, bootstrap envelope)
-#   E  LD decay: r2 vs distance, 50 kb windows, pool 1
-#   F  pi4 vs mean LD r2 per window
+#   A  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
+#   B  4-fold Fst heatmap, sharing A's sample axis
+#   C  MSMC2 demographic history (callable mask, bootstrap bounds)
+#   D  pi4 vs mean LD r2 per window
+#
+# The LD decay panel was dropped from this figure; its window table is still
+# read below because panel D is built from the same per-window r2.
 #
 # Panels read their inputs directly so this section does not depend on the
 # exploration chunks above having been run in order.
@@ -3431,6 +3432,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   scale_fill_scico(palette = "buda", name = "Fst", direction = -1, begin = 0.1) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
+  ## the sample axis is identical to panel A, so it is drawn once only
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   coord_fixed() +
@@ -3438,7 +3440,8 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
-        axis.text.y = element_text(size = 7),
+        axis.text.y = element_blank(),
+        axis.ticks.y = element_blank(),
         legend.key.size = unit(3.5, "mm"),
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 4),
@@ -3509,33 +3512,6 @@ if (!file.exists(ld_cache)) {
   ld_cache <- alt[order(as.integer(sub(".*_w([0-9]+)\\.csv", "\\1", alt)))[1]]
 }
 ld_bin <- if (length(ld_cache) && !is.na(ld_cache[1]) && file.exists(ld_cache[1])) fread(ld_cache[1]) else NULL
-
-if (is.null(ld_bin)) {
-  p_e <- ggplot() + theme_void()
-} else {
-ld_curve <- ld_bin %>%
-  group_by(bin) %>%
-  summarise(n_tot = sum(n), r2 = sum(n * mean_r2) / sum(n), .groups = "drop") %>%
-  mutate(d = bin * 100 + 50)
-
-ld_fit <- lm(r2 ~ log10(d), data = ld_curve, weights = n_tot)
-ld_curve$pred <- predict(ld_fit, newdata = ld_curve)
-ld_sum <- summary(ld_fit)
-ld_ci <- confint(ld_fit)
-ld_sub <- sprintf("r\u00b2 = %.3f; slope = %.3f [%.3f, %.3f]\np = %.1e, n = %d windows",
-                  ld_sum$r.squared, coef(ld_fit)[2], ld_ci[2, 1], ld_ci[2, 2],
-                  ld_sum$coefficients[2, 4], nrow(ld_curve))
-
-p_e <- ggplot(ld_curve, aes(x = d, y = r2)) +
-  geom_point(aes(size = n_tot), colour = "grey40", alpha = 0.7) +
-  geom_line(aes(y = pred), colour = "#FF007F", linewidth = 0.4) +
-  scale_x_log10(labels = function(x) format(x, scientific = TRUE)) +
-  scale_size_area(max_size = 2.0, guide = "none") +
-  labs(x = "distance (bp)", y = "r\u00b2", subtitle = ld_sub) +
-  pub_theme +
-  theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
-        plot.subtitle = element_text(size = 6.5, hjust = 0, lineheight = 0.95))
-}
 
 ## ---- F: pi4 vs mean LD --------------------------------------------------
 
@@ -3611,38 +3587,38 @@ if (is.null(ld_bin)) {
 draw_figure3 <- function() {
   grid.newpage()
   pushViewport(viewport(layout = grid.layout(
-    2, 3, heights = unit(c(0.5, 0.5), "npc"),
-    widths = unit(rep(1 / 3, 3), "npc"))))
+    2, 1, heights = unit(c(0.5, 0.5), "npc"))))
 
-  pl <- list(
-    list(ggplot() + theme_void() + theme(panel.border = element_rect(fill = NA, colour = "grey70")),
-         1, 1, "A"),
-    list(p_b, 1, 2, "B"),
-    list(p_c, 1, 3, "C"),
-    list(p_d_msmc, 2, 1, "D"),
-    list(p_e, 2, 2, "E"),
-    list(p_f, 2, 3, "F")
-  )
-  for (p in pl) {
-    print(p[[1]], vp = viewport(layout.pos.row = p[[2]], layout.pos.col = p[[3]]))
-  }
+  ## two rows of two: the heatmaps share the sample axis and sit side by side;
+  ## the bottom row gives the trace slightly more room than the scatter, whose
+  ## aspect ratio is fixed by its own axes
+  pushViewport(viewport(layout.pos.row = 1))
+  pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.5, 0.5), "npc"))))
+  print(p_b, vp = viewport(layout.pos.col = 1))
+  print(p_c, vp = viewport(layout.pos.col = 2))
+  popViewport(2)
+
+  pushViewport(viewport(layout.pos.row = 2))
+  pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.52, 0.48), "npc"))))
+  print(p_d_msmc, vp = viewport(layout.pos.col = 1))
+  print(p_f,      vp = viewport(layout.pos.col = 2))
+  popViewport(2)
+
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                         gp = gpar(fontsize = 11, fontface = "bold"))
-  tag2("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("B", unit(1 / 3, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("C", unit(2 / 3, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("D", unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
-  tag2("E", unit(1 / 3, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
-  tag2("F", unit(2 / 3, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
+  tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
+  tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("C", unit(1, "mm"),                    unit(0.5, "npc") - unit(1, "mm"))
+  tag2("D", unit(0.52, "npc") + unit(1, "mm"), unit(0.5, "npc") - unit(1, "mm"))
   popViewport()
 }
 
 fig3_file <- file.path(fig3_dir, "main_figure_3.pdf")
-cairo_pdf(fig3_file, width = 183 / 25.4, height = 120 / 25.4, bg = "white")
+cairo_pdf(fig3_file, width = 183 / 25.4, height = 125 / 25.4, bg = "white")
 draw_figure3()
 invisible(dev.off())
 
-png(sub("\\.pdf$", ".png", fig3_file), width = 183, height = 120, units = "mm",
+png(sub("\\.pdf$", ".png", fig3_file), width = 183, height = 125, units = "mm",
     res = 600, bg = "white")
 draw_figure3()
 invisible(dev.off())
