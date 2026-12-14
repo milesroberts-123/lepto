@@ -3265,17 +3265,31 @@ draw_tree_panel <- function() {
     xl <- max(node.depth.edgelength(tr))
     ## x.lim reaches well past the labels so there is a clear margin to the
     ## right of each tip for annotating values (e.g. dN/dS)
-    ## dS against the hap2 ortholog is appended to the tip label: the tree is
-    ## drawn inside a captured grob whose coordinate system does not match the
-    ## grid cell, so a separately positioned column drifts off the rows
-    ds_hit <- match(tr$tip.label, ds_lab$tip)
-    tip_lab <- tr$tip.label
-    tip_lab[!is.na(ds_hit)] <- sprintf("%s  dS=%.3f", tip_lab[!is.na(ds_hit)],
-                                       ds_lab$ds[ds_hit[!is.na(ds_hit)]])
-    plot(tr, type = "phylogram", cex = 0.50, font = 1, labels = tip_lab,
-         edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
-         x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
+    ## plot.phylo returns the coordinates it used, so anything drawn afterwards
+    ## in the same call shares the tree's coordinate system
+    tree_co <- plot(tr, type = "phylogram", cex = 0.50, font = 1,
+                    edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
+                    x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
+    ## dS against the hap2 ortholog: a brace from each hap1 copy to the g145035
+    ## tip, positioned with the coordinates plot.phylo actually used
+    ty <- if (!is.null(tree_co) && !is.null(tree_co$yy)) tree_co$yy[seq_len(Ntip(tr))] else NULL
+    if (!is.null(ty) && nrow(ds_lab)) {
+      hap2_i  <- match("hap2 g145035", tr$tip.label)
+      ds_show <- ds_lab[order(gene)]
+      for (k in seq_len(nrow(ds_show))) {
+        i <- match(paste("hap1", ds_show$gene[k]), tr$tip.label)
+        if (is.na(i) || is.na(hap2_i)) next
+        xk <- xl * (1.78 + 0.16 * (k - 1))
+        segments(xk, ty[i], xk, ty[hap2_i], lwd = 0.6, xpd = NA)
+        segments(xk, ty[i], xk - xl * 0.035, ty[i], lwd = 0.6, xpd = NA)
+        segments(xk, ty[hap2_i], xk - xl * 0.035, ty[hap2_i], lwd = 0.6, xpd = NA)
+        text(xk + xl * 0.035, ty[i], sprintf("%.3f", ds_show$ds[k]),
+             adj = c(0, 0.5), cex = 0.42, xpd = NA, col = "grey20")
+      }
+      text(xl * 1.78, max(ty) + 0.9, "dS vs hap2", adj = c(0, 0.5),
+           cex = 0.42, xpd = NA, col = "grey20")
+    }
 
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
