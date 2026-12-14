@@ -3345,16 +3345,38 @@ draw_figure <- function() {
   print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
-  ## dS against the hap2 ortholog. A per-tip column does not line up inside a
-  ## grid.echo capture, so the three values are listed in the margin instead.
+  ## dS against the hap2 ortholog, as a brace from each hap1 copy up to the
+  ## g145035 tip. The tree is drawn by ape inside a captured grob, so the tip
+  ## positions are taken from the panel geometry: tip i sits at
+  ## npc = A + B * (i + 2), calibrated on this 19-tip panel.
   if (nrow(ds_lab)) {
+    tip_npc <- function(i, n) {
+      ## y.lim is c(-2, n + 1.2); the plotted band runs from 0.08 to 0.94 npc
+      lo <- 0.084; hi <- 0.939
+      lo + (i - 1) * (hi - lo) / (n - 1)
+    }
+    n_tip <- Ntip(tr)
+    hap2_i <- match("hap2 g145035", tr$tip.label)
     ds_show <- ds_lab[order(gene)]
-    grid.text("dS vs hap2", x = unit(0.66, "npc"), y = unit(0.72, "npc"),
+    for (k in seq_len(nrow(ds_show))) {
+      i <- match(paste(ds_show$gene[k] == ds_show$gene, ds_show$gene), tr$tip.label)
+      i <- match(paste("hap1", ds_show$gene[k]), tr$tip.label)
+      if (is.na(i) || is.na(hap2_i)) next
+      xk  <- 0.60 + 0.06 * (k - 1)
+      y1  <- unit(tip_npc(i, n_tip), "npc")
+      y2  <- unit(tip_npc(hap2_i, n_tip), "npc")
+      grid.segments(unit(xk, "npc"), y1, unit(xk, "npc"), y2,
+                    gp = gpar(lwd = 0.5, col = "grey30"))
+      grid.segments(unit(xk, "npc"), y1, unit(xk - 0.012, "npc"), y1,
+                    gp = gpar(lwd = 0.5, col = "grey30"))
+      grid.segments(unit(xk, "npc"), y2, unit(xk - 0.012, "npc"), y2,
+                    gp = gpar(lwd = 0.5, col = "grey30"))
+      grid.text(sprintf("%.3f", ds_show$ds[k]),
+                x = unit(xk + 0.012, "npc"), y = y1,
+                just = c("left", "center"), gp = gpar(fontsize = 6, col = "grey20"))
+    }
+    grid.text("dS vs hap2", x = unit(0.60, "npc"), y = unit(0.96, "npc"),
               just = c("left", "top"), gp = gpar(fontsize = 6))
-    for (k in seq_len(nrow(ds_show)))
-      grid.text(sprintf("%s  %.3f", ds_show$gene[k], ds_show$ds[k]),
-                x = unit(0.66, "npc"), y = unit(0.72 - 0.055 * k, "npc"),
-                just = c("left", "top"), gp = gpar(fontsize = 6, col = "grey20"))
   }
   popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
