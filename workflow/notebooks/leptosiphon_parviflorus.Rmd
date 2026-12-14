@@ -3236,9 +3236,11 @@ ds_pairs <- local({
   }
   rbindlist(out)
 })
-## each hap1 copy against its hap2 ortholog
-ds_lab <- ds_pairs[b == "g145035" & a != "g145035",
-                   .(tip = paste("hap1", a), ds = ds)]
+## each hap1 copy against its hap2 ortholog; the matrix states the pair in
+## whichever order the row happens to be, so orient on g145035 either way
+ds_lab <- ds_pairs[(a == "g145035") != (b == "g145035"),
+                   .(gene = ifelse(a == "g145035", b, a), ds = ds)]
+ds_lab[, tip := paste("hap1", gene)]
 
 ## clade styling: hap1 is the pink material (rose), hap2 grey, arabidopsis
 ## green, and linanthus an open circle because it is the white haplotype
