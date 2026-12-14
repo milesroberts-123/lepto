@@ -3494,6 +3494,8 @@ if (!file.exists(msmc_f)) {
       .(lo = quantile(Ne, 0.025), hi = quantile(Ne, 0.975),
         t_left = median(t_left), t_right = median(t_right)),
       by = time_index]
+    ## used by the legend label below, so it must exist before the plot is built
+    d_n <- uniqueN(msmc_boot$rep)
     ## dashed grey step lines at the 2.5 and 97.5 percentiles rather than a
     ## ribbon: each msmc2 estimate is constant over its time window, and a
     ## filled band over log axes reads as a smoothed density it is not
@@ -3513,7 +3515,6 @@ if (!file.exists(msmc_f)) {
       scale_linetype_manual(
         values = c(bootstrap = "dashed"), name = NULL,
         labels = c(bootstrap = sprintf("95%% CI, %d bootstrap replicates", d_n)))
-    d_n <- uniqueN(msmc_boot$rep)
   }
 
   p_d_msmc <- p_d_msmc +
