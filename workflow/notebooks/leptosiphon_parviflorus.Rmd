@@ -3265,7 +3265,14 @@ draw_tree_panel <- function() {
     xl <- max(node.depth.edgelength(tr))
     ## x.lim reaches well past the labels so there is a clear margin to the
     ## right of each tip for annotating values (e.g. dN/dS)
-    plot(tr, type = "phylogram", cex = 0.50, font = 1,
+    ## dS against the hap2 ortholog is appended to the tip label: the tree is
+    ## drawn inside a captured grob whose coordinate system does not match the
+    ## grid cell, so a separately positioned column drifts off the rows
+    ds_hit <- match(tr$tip.label, ds_lab$tip)
+    tip_lab <- tr$tip.label
+    tip_lab[!is.na(ds_hit)] <- sprintf("%s  dS=%.3f", tip_lab[!is.na(ds_hit)],
+                                       ds_lab$ds[ds_hit[!is.na(ds_hit)]])
+    plot(tr, type = "phylogram", cex = 0.50, font = 1, labels = tip_lab,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
@@ -3345,39 +3352,6 @@ draw_figure <- function() {
   print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
-  ## dS against the hap2 ortholog, as a brace from each hap1 copy up to the
-  ## g145035 tip. The tree is drawn by ape inside a captured grob, so the tip
-  ## positions are taken from the panel geometry: tip i sits at
-  ## npc = A + B * (i + 2), calibrated on this 19-tip panel.
-  if (nrow(ds_lab)) {
-    tip_npc <- function(i, n) {
-      ## y.lim is c(-2, n + 1.2); the plotted band runs from 0.08 to 0.94 npc
-      lo <- 0.084; hi <- 0.939
-      lo + (i - 1) * (hi - lo) / (n - 1)
-    }
-    n_tip <- Ntip(tr)
-    hap2_i <- match("hap2 g145035", tr$tip.label)
-    ds_show <- ds_lab[order(gene)]
-    for (k in seq_len(nrow(ds_show))) {
-      i <- match(paste(ds_show$gene[k] == ds_show$gene, ds_show$gene), tr$tip.label)
-      i <- match(paste("hap1", ds_show$gene[k]), tr$tip.label)
-      if (is.na(i) || is.na(hap2_i)) next
-      xk  <- 0.60 + 0.06 * (k - 1)
-      y1  <- unit(tip_npc(i, n_tip), "npc")
-      y2  <- unit(tip_npc(hap2_i, n_tip), "npc")
-      grid.segments(unit(xk, "npc"), y1, unit(xk, "npc"), y2,
-                    gp = gpar(lwd = 0.5, col = "grey30"))
-      grid.segments(unit(xk, "npc"), y1, unit(xk - 0.012, "npc"), y1,
-                    gp = gpar(lwd = 0.5, col = "grey30"))
-      grid.segments(unit(xk, "npc"), y2, unit(xk - 0.012, "npc"), y2,
-                    gp = gpar(lwd = 0.5, col = "grey30"))
-      grid.text(sprintf("%.3f", ds_show$ds[k]),
-                x = unit(xk + 0.012, "npc"), y = y1,
-                just = c("left", "center"), gp = gpar(fontsize = 6, col = "grey20"))
-    }
-    grid.text("dS vs hap2", x = unit(0.60, "npc"), y = unit(0.96, "npc"),
-              just = c("left", "top"), gp = gpar(fontsize = 6))
-  }
   popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
 
