@@ -56,6 +56,15 @@ fig_w_1p5    <- 144   # mm, widest allowed intermediate width
 fig_w_double <- 184   # mm, two columns
 fig_h_max    <- 199   # mm, recommended maximum depth for a 2-column figure
 
+# --- shared figure colours -----------------------------------------------
+# Taken from scico's diverging "bam" palette, which runs dark plum -> pink ->
+# white -> green. The pink end is the universal colour for pink flower
+# material, and the green end is the outgroup clade; both are sampled at the
+# same distance from the neutral midpoint so neither is the extreme.
+col_pink  <- "#AF4D96"   # bam, begin = 0.15
+col_green <- "#578A37"   # bam, begin = 0.85
+col_grey  <- "grey45"
+
 # Base theme for export. All text sizes derive from base_size, so switching
 # size here resizes every label consistently. Use screen theme for working,
 # this one for anything that leaves the notebook.
@@ -3007,7 +3016,7 @@ p_a <- ggplot() +
                linewidth = 0.4, colour = "grey80") +
   geom_segment(data = pbed25,
                aes(x = start, xend = end, y = 0, yend = 0),
-               linewidth = 1.8, colour = "#FF007F") +
+               linewidth = 1.8, colour = "col_pink") +
   ## zoom idiom: an open box over each gene on the track, a filled
   ## downward triangle beneath it, and a matching upward triangle above the
   ## gene-model facet below. The facets have independent x scales, so a
@@ -3091,7 +3100,7 @@ p_models <- ggplot() +
             fill = "grey15", colour = NA) +
   geom_segment(data = km_models,
                aes(x = rel_start, xend = rel_end, y = -0.42, yend = -0.42),
-               colour = "#FF007F", linewidth = 0.9) +
+               colour = "col_pink", linewidth = 0.9) +
   facet_wrap(~ gene, nrow = 1, scales = "free_x",
              labeller = as_labeller(model_labs)) +
   ## explicit limits: without them ggplot puts the bars on the panel edge,
@@ -3152,13 +3161,13 @@ kmer_hi <- max(pbed25$end)
 
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
   geom_vline(xintercept = c(kmer_lo, kmer_hi),
-             colour = "#FF007F", linetype = 2, linewidth = 0.35) +
+             colour = "col_pink", linetype = 2, linewidth = 0.35) +
   geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y") +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
-  scale_colour_manual(values = c(`1` = "#FF007F", `2` = "grey45", `1v2` = "black"),
+  scale_colour_manual(values = c(`1` = "col_pink", `2` = "grey45", `1v2` = "black"),
                       breaks = c("1", "2", "1v2"),
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
@@ -3207,9 +3216,9 @@ cat("tree tips:", Ntip(tr), "\n")
 
 ## clade styling: hap1 is the pink material (rose), hap2 grey, arabidopsis
 ## green, and linanthus an open circle because it is the white haplotype
-clade_fill   <- c(arabidopsis = "#0072B2", hap1 = "#FF007F",
+clade_fill   <- c(arabidopsis = "col_green", hap1 = "col_pink",
                   hap2 = "grey45", linanthus = "white")
-clade_stroke <- c(arabidopsis = "#0072B2", hap1 = "#FF007F",
+clade_stroke <- c(arabidopsis = "col_green", hap1 = "col_pink",
                   hap2 = "grey45", linanthus = "black")
 clade_pch    <- c(arabidopsis = 16, hap1 = 16, hap2 = 16, linanthus = 21)
 tip_clade  <- sub("^([a-z0-9]+)[._].*$", "\\1", tr$tip.label)
@@ -3266,12 +3275,12 @@ expr_long[, tpm := as.numeric(tpm)]
 expr_long[, lg := log2(tpm + 1)]
 expr_long[, lab := paste0(sub("^LP", "", library), " ", color, "\n", tissue)]
 expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
-lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", "#FF007F", "grey40"))])
+lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", "col_pink", "grey40"))])
 lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  scale_fill_gradient(low = "white", high = "#FF007F", name = "log2(TPM+1)") +
+  scale_fill_gradient(low = "white", high = "col_pink", name = "log2(TPM+1)") +
   labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,
@@ -3394,14 +3403,10 @@ pi_df <- pi_df %>%
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
 p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
-  ## values as integers in units of 1e-3: at the journal's 6 pt floor the
-  ## three-decimal form overflows the cell
-  geom_text(aes(label = sprintf("%.0f", pi * 1000),
+  geom_text(aes(label = sprintf("%.3f", pi),
                 colour = pi > pi_cut), size = 2.1, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  ## colourbar ticks in the same units as the cell values
-  scale_fill_scico(palette = "lajolla", name = "\u03c04 (\u00d710\u207b\u00b3)",
-                   labels = function(x) sprintf("%.0f", x * 1000),
+  scale_fill_scico(palette = "lajolla", name = "\u03c04",
                    direction = -1, begin = 0.25) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
@@ -3498,21 +3503,30 @@ if (!file.exists(msmc_f)) {
     hi_dt <- rbind(msmc_band[, .(t = t_left, y = hi)],
                    data.table(t = max(msmc_band$t_right),
                               y = tail(msmc_band$hi, 1)))
+    lo_dt[, what := "bootstrap"]
+    hi_dt[, what := "bootstrap"]
     p_d_msmc <- p_d_msmc +
-      geom_step(data = lo_dt, aes(x = t, y = y), inherit.aes = FALSE,
-                colour = "grey55", linewidth = 0.3, linetype = "dashed") +
-      geom_step(data = hi_dt, aes(x = t, y = y), inherit.aes = FALSE,
-                colour = "grey55", linewidth = 0.3, linetype = "dashed")
-    d_sub <- sprintf("%d bootstrap replicates", uniqueN(msmc_boot$rep))
+      geom_step(data = lo_dt, aes(x = t, y = y, linetype = what),
+                inherit.aes = FALSE, colour = "grey55", linewidth = 0.3) +
+      geom_step(data = hi_dt, aes(x = t, y = y, linetype = what),
+                inherit.aes = FALSE, colour = "grey55", linewidth = 0.3) +
+      scale_linetype_manual(
+        values = c(bootstrap = "dashed"), name = NULL,
+        labels = c(bootstrap = sprintf("95%% CI, %d bootstrap replicates", d_n)))
+    d_n <- uniqueN(msmc_boot$rep)
   }
 
   p_d_msmc <- p_d_msmc +
-    geom_step(colour = "#FF007F", linewidth = 0.45) +
+    geom_step(colour = "col_pink", linewidth = 0.45) +
     scale_x_log10() + scale_y_log10() +
-    labs(x = "years ago", y = "Ne", subtitle = d_sub) +
+    labs(x = "years ago", y = "Ne") +
     pub_theme +
     theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
-          plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+          legend.position = c(0.98, 0.97), legend.justification = c(1, 1),
+          legend.text = element_text(size = 6),
+          legend.key.width = unit(5, "mm"),
+          legend.background = element_blank(),
+          legend.margin = margin(0, 0, 0, 0))
 }
 
 ## ---- E: LD decay --------------------------------------------------------
@@ -3584,7 +3598,7 @@ if (is.null(ld_bin)) {
       }
       p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
-        geom_smooth(method = "lm", colour = "#FF007F", linewidth = 0.4,
+        geom_smooth(method = "lm", colour = "col_pink", linewidth = 0.4,
                     formula = y ~ x) +
         labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
         pub_theme +
@@ -3601,7 +3615,7 @@ draw_figure3 <- function() {
   ## a thin spacer row keeps the rotated sample labels of the heatmaps off the
   ## subtitles of the panels below
   pushViewport(viewport(layout = grid.layout(
-    3, 1, heights = unit(c(0.46, 0.03, 0.51), "npc"))))
+    3, 1, heights = unit(c(0.52, 0.03, 0.45), "npc"))))
 
   ## two rows of two: the heatmaps share the sample axis and sit side by side;
   ## the bottom row gives the trace slightly more room than the scatter, whose
@@ -3628,11 +3642,11 @@ draw_figure3 <- function() {
 }
 
 fig3_file <- file.path(fig3_dir, "main_figure_3.pdf")
-cairo_pdf(fig3_file, width = 184 / 25.4, height = 125 / 25.4, bg = "white")
+cairo_pdf(fig3_file, width = 184 / 25.4, height = 132 / 25.4, bg = "white")
 draw_figure3()
 invisible(dev.off())
 
-png(sub("\\.pdf$", ".png", fig3_file), width = 184, height = 125, units = "mm",
+png(sub("\\.pdf$", ".png", fig3_file), width = 184, height = 132, units = "mm",
     res = 600, bg = "white")
 draw_figure3()
 invisible(dev.off())
