@@ -3394,10 +3394,13 @@ pi_df <- pi_df %>%
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
 p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
-  geom_text(aes(label = sprintf("%.3f", pi),
+  ## values as integers in units of 1e-3: at the journal's 6 pt floor the
+  ## three-decimal form overflows the cell
+  geom_text(aes(label = sprintf("%.0f", pi * 1000),
                 colour = pi > pi_cut), size = 2.1, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_scico(palette = "lajolla", name = "\u03c04", direction = -1, begin = 0.25) +
+  scale_fill_scico(palette = "lajolla", name = "\u03c04 (\u00d710\u207b\u00b3)",
+                     direction = -1, begin = 0.25) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
