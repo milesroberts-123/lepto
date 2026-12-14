@@ -3280,7 +3280,7 @@ lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  scale_fill_gradient(low = "white", high = col_pink, name = "log2(TPM+1)") +
+  scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = 1) +
   labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,

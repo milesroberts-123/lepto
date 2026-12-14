@@ -38,7 +38,10 @@ pub_theme <- theme_classic(base_size = 9) +
         plot.title = element_text(hjust = 0.5, size = rel(1)),
         panel.grid.minor = element_blank(), strip.background = element_blank())
 
-fig_w_single <- 89; fig_w_1p5 <- 140; fig_w_double <- 183; fig_h_max <- 240
+fig_w_single <- 90; fig_w_1p5 <- 144; fig_w_double <- 184; fig_h_max <- 199
+col_pink  <- "#AF4D96"   # scico bam, begin = 0.15
+col_green <- "#578A37"   # scico bam, begin = 0.85
+col_grey  <- "grey45"
 
 save_fig <- function(plot, name, width_mm = fig_w_double, height_mm = fig_w_1p5,
                      dir = NULL) {
