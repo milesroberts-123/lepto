@@ -3087,9 +3087,14 @@ km_cov <- km_models[, .(covered = sum(rel_end - rel_start + 1)), by = gene]
 gene_axis <- merge(gene_axis, km_cov, by = "gene", all.x = TRUE)
 gene_axis[is.na(covered), covered := 0]
 gene_axis[, cov := covered / len]
+## what each numbered locus is, for readers who do not have the gene IDs
+locus_family <- c(g166507 = "R2R3 MYB", g166551 = "UF3GT",
+                  g166636 = "R2R3 MYB", g166640 = "R2R3 MYB",
+                  g166644 = "R2R3 MYB")
 model_labs <- setNames(
-  sprintf("%d  %s\n%.1f kb \u00b7 %d%% pink k-mer", gene_axis$idx,
-          gene_axis$gene, gene_axis$len / 1000, round(100 * gene_axis$cov)),
+  sprintf("%d  %s\n%s\n%.1f kb \u00b7 %d%% pink k-mer", gene_axis$idx,
+          gene_axis$gene, locus_family[gene_axis$gene],
+          gene_axis$len / 1000, round(100 * gene_axis$cov)),
   gene_axis$gene)
 
 p_models <- ggplot() +
