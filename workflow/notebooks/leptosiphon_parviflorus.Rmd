@@ -3349,11 +3349,11 @@ draw_figure <- function() {
   ## grid.echo capture, so the three values are listed in the margin instead.
   if (nrow(ds_lab)) {
     ds_show <- ds_lab[order(gene)]
-    grid.text("dS vs hap2", x = unit(0.60, "npc"), y = unit(0.96, "npc"),
+    grid.text("dS vs hap2", x = unit(0.66, "npc"), y = unit(0.72, "npc"),
               just = c("left", "top"), gp = gpar(fontsize = 6))
     for (k in seq_len(nrow(ds_show)))
       grid.text(sprintf("%s  %.3f", ds_show$gene[k], ds_show$ds[k]),
-                x = unit(0.60, "npc"), y = unit(0.96 - 0.055 * k, "npc"),
+                x = unit(0.66, "npc"), y = unit(0.72 - 0.055 * k, "npc"),
                 just = c("left", "top"), gp = gpar(fontsize = 6, col = "grey20"))
   }
   popViewport()
