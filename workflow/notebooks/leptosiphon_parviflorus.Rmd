@@ -3288,7 +3288,7 @@ draw_tree_panel <- function() {
         text(xk + xl * 0.035, ty[i], sprintf("%.3f", ds_show$ds[k]),
              adj = c(0, 0.5), cex = 0.42, xpd = NA, col = "grey20")
       }
-      text(xl * 1.78, max(ty) + 0.9, "dS vs hap2", adj = c(0, 0.5),
+      text(xl * 1.78, ty[hap2_i] + 1.16, "dS vs hap2", adj = c(0, 0.5),
            cex = 0.42, xpd = NA, col = "grey20")
     }
 
