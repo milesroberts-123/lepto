@@ -896,7 +896,7 @@ fst_df <- fst_mat %>%
 ggplot(fst_df, aes(x = col, y = row, fill = Fst)) +
   geom_tile(color = "white", linewidth = 0.5) +
   geom_text(aes(label = label), size = 3.2) +
-  scale_fill_scico(palette = "buda", name = "Fst", direction = -1, begin = 0.1) +
+  scale_fill_gradient(low = "white", high = "grey20", name = "Fst") +
   scale_y_discrete(limits = rev(levels(pi_df$row))) +
   coord_fixed() +
   theme(
@@ -3265,16 +3265,14 @@ draw_tree_panel <- function() {
     xl <- max(node.depth.edgelength(tr))
     ## x.lim reaches well past the labels so there is a clear margin to the
     ## right of each tip for annotating values (e.g. dN/dS)
-    ## ape::treelayout is the engine plot.phylo lays the tree out with, so its
-    ## node coordinates are the ones the tips actually sit on
-    tl <- tryCatch(treelayout(tr, type = "phylogram"), error = function(e) NULL)
-    ty <- if (!is.null(tl)) tl[seq_len(Ntip(tr)), 2] else NULL
+    ## plot.phylo puts tip i at y = i, counted from the bottom
+    ty <- seq_len(Ntip(tr))
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS against the hap2 ortholog: a brace from each hap1 copy to the g145035
-    ## tip, positioned with the tree's own layout coordinates
+    ## tip, drawn in the tree's own user coordinates
     if (!is.null(ty) && nrow(ds_lab)) {
       hap2_i  <- match("hap2 g145035", tr$tip.label)
       ds_show <- ds_lab[order(gene)]
@@ -3334,8 +3332,9 @@ lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = -1) +
-  labs(x = NULL, y = NULL, subtitle = "MYB expression (RNA-seq)") +
+  scale_fill_gradient(low = "white", high = "grey20", name = "log2(TPM+1)") +
+  labs(x = NULL, y = NULL,
+       subtitle = "Expression of all MYBs in or near candidate locus") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,
                                    colour = unname(lab_cols)),
@@ -3464,8 +3463,7 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_text(aes(label = sprintf("%.3f", pi),
                 colour = pi > pi_cut), size = 2.1, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_scico(palette = "lajolla", name = "\u03c04",
-                   direction = -1, begin = 0.25) +
+  scale_fill_gradient(low = "white", high = "grey20", name = "\u03c04") +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
