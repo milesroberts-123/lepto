@@ -3285,11 +3285,10 @@ draw_tree_panel <- function() {
         segments(xk, ty[i], xk, ty[hap2_i], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.035, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[hap2_i], xk - xl * 0.035, ty[hap2_i], lwd = 0.6, xpd = NA)
-        text(xk + xl * 0.035, ty[i], sprintf("%.3f", ds_show$ds[k]),
+        text(xk + xl * 0.035, ty[i], sprintf("dS %.3f", ds_show$ds[k]),
              adj = c(0, 0.5), cex = 0.42, xpd = NA, col = "grey20")
       }
-      text(xl * 1.78, ty[hap2_i] + 1.16, "dS vs hap2", adj = c(0, 0.5),
-           cex = 0.42, xpd = NA, col = "grey20")
+
     }
 
 
@@ -3504,7 +3503,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   geom_text(aes(label = sprintf("%.2f", Fst),
                 colour = Fst > fst_cut), size = 2.1, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_scico(palette = "buda", name = "Fst", direction = -1, begin = 0.1) +
+  scale_fill_gradient(low = "white", high = "grey20", name = "Fst") +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   ## the sample axis is identical to panel A, so it is drawn once only
