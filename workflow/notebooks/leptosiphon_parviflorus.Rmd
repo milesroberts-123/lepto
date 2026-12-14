@@ -3229,8 +3229,10 @@ ds_pairs <- local({
   out <- list()
   for (r in rows) {
     a <- sub("\\.t1.*$", "", r)
-    nums <- regmatches(r, gregexpr("\\([-0-9.]+ [-0-9.]+\\)", r))[[1]]
-    ds <- as.numeric(sub("^\\([-0-9.]+ ([-0-9.]+)\\)$", "\\2", nums))
+    ## each entry is "(dN dS)"; split on "(" and take the second number
+    parts <- strsplit(r, "(", fixed = TRUE)[[1]][-1]
+    ds <- vapply(parts, function(p)
+      as.numeric(strsplit(sub(").*$", "", p), " +")[[1]])[2], numeric(1))
     for (k in seq_along(ds))
       out[[length(out) + 1]] <- data.table(a = a, b = ids[k], ds = ds[k])
   }
