@@ -3269,6 +3269,17 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
+    ## dS against the hap2 ortholog, in the margin left open by x.lim and in
+    ## ape's own coordinates so the rows line up with the tips
+    ds_hit <- match(tr$tip.label, ds_lab$tip)
+    if (any(!is.na(ds_hit))) {
+      text(xl * 1.80, seq_len(Ntip(tr)),
+           labels = ifelse(is.na(ds_hit), "",
+                           sprintf("%.3f", ds_lab$ds[ds_hit])),
+           adj = c(0, 0.5), cex = 0.42, col = "grey20")
+      text(xl * 1.80, Ntip(tr) + 0.8, "dS vs hap2",
+           adj = c(0, 0.5), cex = 0.42, col = "grey20")
+    }
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
@@ -3344,20 +3355,6 @@ draw_figure <- function() {
   print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
-  ## dS against the hap2 ortholog, drawn in the grid layer: text added inside
-  ## the base plot is clipped away when grid.echo captures it
-  ds_hit <- match(tr$tip.label, ds_lab$tip)
-  if (any(!is.na(ds_hit))) {
-    grid.text("dS vs hap2", x = unit(0.70, "npc"), y = unit(0.95, "npc"),
-              just = c("left", "top"), gp = gpar(fontsize = 6))
-    for (i in seq_len(Ntip(tr))) {
-      if (is.na(ds_hit[i])) next
-      grid.text(sprintf("%.3f", ds_lab$ds[ds_hit[i]]),
-                x = unit(0.70, "npc"),
-                y = unit((i + 2) / (Ntip(tr) + 3.2), "npc"),
-                just = c("left", "center"), gp = gpar(fontsize = 6))
-    }
-  }
   popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
 
