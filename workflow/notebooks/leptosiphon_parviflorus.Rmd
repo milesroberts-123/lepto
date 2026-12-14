@@ -3214,6 +3214,27 @@ if (length(ai) > 1) {
 tr <- ladderize(tr)
 cat("tree tips:", Ntip(tr), "\n")
 
+## pairwise dS from the yn00 run (results/dnds/yn_results.txt): the file
+## holds a lower-triangular matrix of "omega (dN dS)" entries, so it is parsed
+## here rather than hard-coded
+ds_pairs <- local({
+  ln  <- readLines("../results/dnds/yn_results.txt", warn = FALSE)
+  ids <- c("g166636", "g166640", "g166644", "g145035")
+  rows <- grep("^g[0-9]+\\.t1", ln, value = TRUE)
+  out <- list()
+  for (r in rows) {
+    a <- sub("\\.t1.*$", "", r)
+    nums <- regmatches(r, gregexpr("\\([-0-9.]+ [-0-9.]+\\)", r))[[1]]
+    ds <- as.numeric(sub("^\\([-0-9.]+ ([-0-9.]+)\\)$", "\\2", nums))
+    for (k in seq_along(ds))
+      out[[length(out) + 1]] <- data.table(a = a, b = ids[k], ds = ds[k])
+  }
+  rbindlist(out)
+})
+## each hap1 copy against its hap2 ortholog
+ds_lab <- ds_pairs[b == "g145035" & a != "g145035",
+                   .(tip = paste("hap1", a), ds = ds)]
+
 ## clade styling: hap1 is the pink material (rose), hap2 grey, arabidopsis
 ## green, and linanthus an open circle because it is the white haplotype
 clade_fill   <- c(arabidopsis = col_green, hap1 = col_pink,
@@ -3239,6 +3260,15 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
+    ## dS against the hap2 ortholog, in the margin left open by x.lim
+    ds_hit <- match(tr$tip.label, ds_lab$tip)
+    if (!all(is.na(ds_hit))) {
+      text(xl * 1.62, seq_len(Ntip(tr)),
+           labels = ifelse(is.na(ds_hit), "", sprintf("%.3f", ds_lab$ds[ds_hit])),
+           cex = 0.38, adj = c(0, 0.5), xpd = NA)
+      text(xl * 1.62, Ntip(tr) + 0.8, labels = "dS vs hap2",
+           cex = 0.38, adj = c(0, 0.5), xpd = NA)
+    }
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
