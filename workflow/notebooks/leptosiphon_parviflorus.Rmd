@@ -3159,7 +3159,7 @@ scan_long <- rbind(
 scan_long[, metric := factor(metric,
   levels = c("pi4", "ratio", "tajD", "Fst"),
   ## zero-fold / four-fold pi is the degeneracy proxy for piN / piS
-  labels = c("\u03c04", "\u03c0N/\u03c0S", "Tajima's D", "Fst (1 vs 2)"))]
+  labels = c("pi[4]", "pi[N]/pi[S]", "\"Tajima's D\"", "Fst~(1~vs~2)"))]
 
 kmer_lo <- min(pbed25$start)
 kmer_hi <- max(pbed25$end)
@@ -3169,7 +3169,7 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
              colour = col_pink, linetype = 2, linewidth = 0.35) +
   geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
-  facet_wrap(~ metric, ncol = 1, scales = "free_y") +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y", labeller = label_parsed) +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
   scale_colour_manual(values = c(`1` = col_pink, `2` = "grey45", `1v2` = "black"),
@@ -3265,15 +3265,16 @@ draw_tree_panel <- function() {
     xl <- max(node.depth.edgelength(tr))
     ## x.lim reaches well past the labels so there is a clear margin to the
     ## right of each tip for annotating values (e.g. dN/dS)
-    ## plot.phylo returns the coordinates it used, so anything drawn afterwards
-    ## in the same call shares the tree's coordinate system
-    tree_co <- plot(tr, type = "phylogram", cex = 0.50, font = 1,
-                    edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
-                    x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
+    ## ape::treelayout is the engine plot.phylo lays the tree out with, so its
+    ## node coordinates are the ones the tips actually sit on
+    tl <- tryCatch(treelayout(tr, type = "phylogram"), error = function(e) NULL)
+    ty <- if (!is.null(tl)) tl[seq_len(Ntip(tr)), 2] else NULL
+    plot(tr, type = "phylogram", cex = 0.50, font = 1,
+         edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
+         x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS against the hap2 ortholog: a brace from each hap1 copy to the g145035
-    ## tip, positioned with the coordinates plot.phylo actually used
-    ty <- if (!is.null(tree_co) && !is.null(tree_co$yy)) tree_co$yy[seq_len(Ntip(tr))] else NULL
+    ## tip, positioned with the tree's own layout coordinates
     if (!is.null(ty) && nrow(ds_lab)) {
       hap2_i  <- match("hap2 g145035", tr$tip.label)
       ds_show <- ds_lab[order(gene)]
