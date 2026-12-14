@@ -3346,14 +3346,14 @@ draw_figure <- function() {
   ## the base plot is clipped away when grid.echo captures it
   ds_hit <- match(tr$tip.label, ds_lab$tip)
   if (any(!is.na(ds_hit))) {
-    grid.text("dS vs hap2", x = unit(0.62, "npc"), y = unit(0.95, "npc"),
-              just = c("left", "top"), gp = gpar(fontsize = 5))
+    grid.text("dS vs hap2", x = unit(0.70, "npc"), y = unit(0.95, "npc"),
+              just = c("left", "top"), gp = gpar(fontsize = 6))
     for (i in seq_len(Ntip(tr))) {
       if (is.na(ds_hit[i])) next
       grid.text(sprintf("%.3f", ds_lab$ds[ds_hit[i]]),
-                x = unit(0.62, "npc"),
+                x = unit(0.70, "npc"),
                 y = unit((i + 2) / (Ntip(tr) + 3.2), "npc"),
-                just = c("left", "center"), gp = gpar(fontsize = 5))
+                just = c("left", "center"), gp = gpar(fontsize = 6))
     }
   }
   popViewport()
