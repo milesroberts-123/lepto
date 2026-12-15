@@ -896,7 +896,7 @@ fst_df <- fst_mat %>%
 ggplot(fst_df, aes(x = col, y = row, fill = Fst)) +
   geom_tile(color = "white", linewidth = 0.5) +
   geom_text(aes(label = label), size = 3.2) +
-  scale_fill_gradient(low = "white", high = "grey20", name = "Fst") +
+  scale_fill_scico(palette = "davos", name = "Fst") +
   scale_y_discrete(limits = rev(levels(pi_df$row))) +
   coord_fixed() +
   theme(
@@ -3371,12 +3371,12 @@ draw_part_icons <- function(icons) {
   ## rectangle is taken from the rendered figure: the tiles span npc
   ## 0.121..0.529 of the panel-D cell (measured from main_figure_2 renders)
   n <- length(icons)
-  pushViewport(viewport(x = unit(0.121, "npc"), y = unit(0.8, "mm"),
+  pushViewport(viewport(x = unit(0.121, "npc"), y = unit(1.4, "mm"),
                         width = unit(0.408, "npc"), height = unit(3.6, "mm"),
                         just = c("left", "bottom"), clip = "off"))
   for (i in seq_len(n)) {
     img <- icons[[i]]
-    h <- 3.2
+    h <- 2.8
     w <- h * dim(img)[2] / dim(img)[1]
     grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(0.5, "npc"),
                 width = unit(w, "mm"), height = unit(h, "mm"),
@@ -3389,7 +3389,7 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
   facet_grid(region ~ ., scales = "free_y", space = "free_y",
              labeller = label_wrap_gen(width = 18)) +
-  scale_fill_gradient(low = "white", high = "grey20", name = "log2(TPM+1)") +
+  scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = -1) +
   labs(x = NULL, y = NULL,
        subtitle = "Expression of all MYBs in or near candidate locus") +
   pub_theme +
@@ -3522,10 +3522,10 @@ pi_df <- pi_df %>%
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
 ## colourbar grob pulled from a donor plot with the same fill scale, so the
 ## legends can be drawn inside the empty half of each triangular heatmap
-bar_grob <- function(name, low, high) {
+bar_grob <- function(name, palette, direction = 1) {
   d <- data.frame(x = 1, y = seq(0, 1, length.out = 50))
   g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
-    scale_fill_gradient(low = low, high = high, name = name) +
+    scale_fill_scico(palette = palette, name = name, direction = direction) +
     theme_void() +
     theme(legend.position = "right", legend.direction = "vertical",
           legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
@@ -3539,14 +3539,14 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_text(aes(label = sprintf("%.3f", pi),
                 colour = pi > pi_cut), size = 2.1, show.legend = FALSE) +
   scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_gradient(low = "white", high = "grey20", name = "\u03c04") +
+  scale_fill_scico(palette = "bilbao", name = "\u03c04") +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   ## the sample axis is identical to panel A, so none is drawn here
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("\u03c04", "white", "grey20"),
+  annotation_custom(bar_grob("\u03c04", "bilbao"),
                     xmin = 6.6, xmax = 8.3, ymin = 6.4, ymax = 8.6) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
@@ -3587,7 +3587,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("Fst", "white", "grey20"),
+  annotation_custom(bar_grob("Fst", "davos"),
                     xmin = 1.2, xmax = 2.9, ymin = 6.4, ymax = 8.6) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
