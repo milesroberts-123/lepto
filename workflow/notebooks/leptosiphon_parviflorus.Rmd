@@ -3527,7 +3527,6 @@ pi_df <- pi_df %>%
          xi = c_i,
          yi = length(pool_lab) + 1 - r_i)
 
-pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
 ## colourbar grob pulled from a donor plot with the same fill scale, so the
 ## legends can be drawn inside the empty half of each triangular heatmap
 bar_grob <- function(name, palette, direction = 1) {
@@ -3542,20 +3541,33 @@ bar_grob <- function(name, palette, direction = 1) {
   gtable::gtable_filter(ggplotGrob(g), "guide-box")
 }
 
+## text colour follows the fill actually drawn, so labels stay legible on any
+## scico palette
+text_on_pal <- function(v, palette, direction = 1) {
+  rng <- range(v, na.rm = TRUE)
+  t <- (v - rng[1]) / diff(rng)
+  cols <- scico::scico(256, palette = palette, direction = direction)
+  idx <- pmax(1L, pmin(256L, round(t * 255) + 1L))
+  rgb <- grDevices::col2rgb(cols[idx])
+  lum <- (0.2126 * rgb[1, ] + 0.7152 * rgb[2, ] + 0.0722 * rgb[3, ]) / 255
+  ifelse(lum < 0.55, "white", "grey10")
+}
+
 p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.3f", pi),
-                colour = pi > pi_cut), size = 2.1, show.legend = FALSE) +
-  scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_scico(palette = "bilbao", name = "\u03c04") +
+                colour = text_on_pal(pi, "bilbao", direction = -1)),
+            size = 2.1, show.legend = FALSE) +
+  scale_colour_identity() +
+  scale_fill_scico(palette = "bilbao", name = "\u03c04", direction = -1) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   ## the sample axis is identical to panel A, so none is drawn here
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("\u03c04", "bilbao"),
-                    xmin = 6.6, xmax = 8.3, ymin = 6.4, ymax = 8.6) +
+  annotation_custom(bar_grob("\u03c04", "bilbao", direction = -1),
+                    xmin = 6.9, xmax = 8.1, ymin = 6.1, ymax = 7.9) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
@@ -3583,20 +3595,20 @@ fst_df <- fst_df %>%
          xi = length(pool_lab) + 1 - c_i,
          yi = length(pool_lab) + 1 - r_i)
 
-fst_cut <- stats::quantile(fst_df$Fst, 0.55, na.rm = TRUE)
 p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.2f", Fst),
-                colour = Fst > fst_cut), size = 2.1, show.legend = FALSE) +
-  scale_colour_manual(values = c(`FALSE` = "grey10", `TRUE` = "white")) +
-  scale_fill_gradient(low = "white", high = "grey20", name = "Fst") +
+                colour = text_on_pal(Fst, "davos", direction = -1)),
+            size = 2.1, show.legend = FALSE) +
+  scale_colour_identity() +
+  scale_fill_scico(palette = "davos", name = "Fst", direction = -1) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("Fst", "davos"),
-                    xmin = 1.2, xmax = 2.9, ymin = 6.4, ymax = 8.6) +
+  annotation_custom(bar_grob("Fst", "davos", direction = -1),
+                    xmin = 0.9, xmax = 2.1, ymin = 6.1, ymax = 7.9) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
