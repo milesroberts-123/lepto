@@ -3596,7 +3596,6 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   scale_fill_gradient(low = "white", high = "grey20", name = "Fst") +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
-  ## the sample axis is identical to panel A, so it is drawn once only
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
