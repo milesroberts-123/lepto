@@ -3368,7 +3368,7 @@ grp_start <- c(1, head(grp_end, -1) + 1)
 expr_icons <- lapply(seq_along(grp$values), function(g) {
   key <- expr_key[grp_start[g]]
   img <- if (key$tissue == "Bud") icon_bud else icon_leaf
-  tint_icon(img, if (key$color == "P") col_pink else "grey45")
+  tint_icon(img, if (key$color == "P") col_pink else "grey40")
 })
 expr_icon_at <- (grp_start + grp_end) / 2 / nrow(expr_key)
 
@@ -3377,7 +3377,7 @@ draw_part_icons <- function(icons) {
   ## rectangle is taken from the rendered figure: the tiles span npc
   ## 0.121..0.529 of the panel-D cell (measured from main_figure_2 renders)
   n <- length(icons)
-  pushViewport(viewport(x = unit(0.121, "npc"), y = unit(1.4, "mm"),
+  pushViewport(viewport(x = unit(0.121, "npc"), y = unit(2.1, "mm"),
                         width = unit(0.408, "npc"), height = unit(3.6, "mm"),
                         just = c("left", "bottom"), clip = "off"))
   for (i in seq_len(n)) {
