@@ -3453,8 +3453,9 @@ draw_figure <- function() {
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
   popViewport()
-  print(p_expr_icons, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
+  ## print.gtable does not forward vp, so the viewport is pushed explicitly
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
+  grid.draw(p_expr_icons)
   popViewport()
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
