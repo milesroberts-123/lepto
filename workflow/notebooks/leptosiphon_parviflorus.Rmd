@@ -3611,7 +3611,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = rev(pool_lab),
                      expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = rev(pool_lab), expand = expansion(add = 0.35),
+                     labels = pool_lab, expand = expansion(add = 0.35),
                      position = "right") +
   labs(subtitle = NULL) +
   annotation_custom(bar_grob("Fst", "davos", direction = -1,
