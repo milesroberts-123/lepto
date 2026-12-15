@@ -3281,15 +3281,15 @@ draw_tree_panel <- function() {
       for (k in seq_len(nrow(ds_show))) {
         i <- match(paste("hap1", ds_show$gene[k]), tr$tip.label)
         if (is.na(i) || is.na(hap2_i)) next
-        xk <- xl * (1.80 + 0.22 * (k - 1))
+        xk <- xl * (1.95 + 0.17 * (k - 1))
         segments(xk, ty[i], xk, ty[hap2_i], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.035, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[hap2_i], xk - xl * 0.035, ty[hap2_i], lwd = 0.6, xpd = NA)
         ## rotated so the label runs along the brace instead of across the
         ## neighbouring rows
-        text(xk + xl * 0.035, (ty[i] + ty[hap2_i]) / 2,
+        text(xk + xl * 0.055, (ty[i] + ty[hap2_i]) / 2,
              sprintf("dS %.3f", ds_show$ds[k]), srt = 90,
-             adj = c(0.5, 0.5), cex = 0.38, xpd = NA, col = "grey20")
+             adj = c(0.5, 0.5), cex = 0.36, xpd = NA, col = "grey20")
       }
 
     }
