@@ -3337,7 +3337,9 @@ expr_long <- melt(expr, id.vars = c("library", "tissue", "genotype", "color", "r
 expr_long[, gene := sub("^hap1\\.", "", sub("\\.t1$", "", gene))]
 expr_long[, tpm := as.numeric(tpm)]
 expr_long[, lg := log2(tpm + 1)]
-expr_long[, lab := paste0(sub("^LP", "", library), " ", color, "\n", tissue)]
+## the plant part is carried by the icon row under the axis, so the tick
+## label is just the library number
+expr_long[, lab := sub("^LP", "", library)]
 expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
 ## the four MYB copies inside the pink-specific k-mer block versus the two
 ## flanking copies that sit outside it
@@ -3347,6 +3349,43 @@ expr_long[, region := factor(
   levels = c("outside region", "in pink-specific k-mer region"))]
 lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", col_pink, "grey40"))])
 lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
+
+## plant-part icons from docs/plant_parts_icons (closed bud and leaf),
+## tinted to match the library: pink for P, grey for W
+icon_bud  <- png::readPNG("../../docs/plant_parts_icons/bud.png")
+icon_leaf <- png::readPNG("../../docs/plant_parts_icons/leaf.png")
+tint_icon <- function(img, col) {
+  rgb <- grDevices::col2rgb(col) / 255
+  img[, , 1] <- rgb[1]; img[, , 2] <- rgb[2]; img[, , 3] <- rgb[3]
+  img
+}
+expr_key <- unique(expr_long[, .(lab, tissue, color)])
+expr_key <- expr_key[match(levels(expr_long$lab), lab)]
+expr_icons <- lapply(seq_len(nrow(expr_key)), function(i) {
+  img <- if (expr_key$tissue[i] == "Bud") icon_bud else icon_leaf
+  tint_icon(img, if (expr_key$color[i] == "P") col_pink else "grey45")
+})
+
+draw_part_icons <- function(p, icons) {
+  g <- ggplotGrob(p)
+  gw <- convertWidth(g$widths, "npc", valueOnly = TRUE)
+  pan <- g$layout[g$layout$name == "panel", ]
+  x0 <- sum(gw[seq_len(min(pan$l) - 1)])
+  x1 <- x0 + sum(gw[seq(min(pan$l), max(pan$r))])
+  n <- length(icons)
+  pushViewport(viewport(x = unit(x0, "npc"), y = unit(0.6, "mm"),
+                        width = unit(x1 - x0, "npc"), height = unit(4, "mm"),
+                        just = c("left", "bottom"), clip = "off"))
+  for (i in seq_len(n)) {
+    img <- icons[[i]]
+    h <- 3.0
+    w <- h * dim(img)[2] / dim(img)[1]
+    grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(0.5, "npc"),
+                width = unit(w, "mm"), height = unit(h, "mm"),
+                interpolate = TRUE)
+  }
+  popViewport()
+}
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
@@ -3365,7 +3404,7 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         legend.key.width = unit(2.5, "mm"),
         legend.title = element_text(size = 6),
         legend.text = element_text(size = 6),
-        plot.margin = margin(1, 1, 6, 1, "mm"),
+        plot.margin = margin(1, 1, 9, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95),
         strip.text = element_text(size = 5.5, colour = "grey20"),
         panel.spacing.y = unit(1.2, "mm"))
@@ -3390,6 +3429,9 @@ draw_figure <- function() {
   draw_tree_panel()
   popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
+  draw_part_icons(p_expr, expr_icons)
+  popViewport()
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                        gp = gpar(fontsize = 9, fontface = "bold"))
