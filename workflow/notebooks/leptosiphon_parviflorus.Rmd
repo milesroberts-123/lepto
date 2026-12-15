@@ -3366,25 +3366,25 @@ expr_icons <- lapply(seq_len(nrow(expr_key)), function(i) {
   tint_icon(img, if (expr_key$color[i] == "P") col_pink else "grey45")
 })
 
-draw_part_icons <- function(p, icons) {
-  g <- ggplotGrob(p)
-  gw <- convertWidth(g$widths, "npc", valueOnly = TRUE)
-  pan <- g$layout[grepl("^panel", g$layout$name), ]
-  x0 <- sum(gw[seq_len(min(pan$l) - 1)])
-  x1 <- x0 + sum(gw[seq(min(pan$l), max(pan$r))])
+draw_part_icons <- function(icons) {
+  ## gtable widths are null units and cannot be converted, so the icons are
+  ## drawn inside ggplot's own panel viewport instead
+  vps <- grid.ls(viewports = TRUE, print = FALSE)$name
+  pv <- sort(grep("^panel-[0-9]+-1$", vps, value = TRUE))
+  if (!length(pv)) return(invisible())
+  seekViewport(pv[length(pv)])
+  pushViewport(viewport(clip = "off"))
   n <- length(icons)
-  pushViewport(viewport(x = unit(x0, "npc"), y = unit(0.6, "mm"),
-                        width = unit(x1 - x0, "npc"), height = unit(4, "mm"),
-                        just = c("left", "bottom"), clip = "off"))
   for (i in seq_len(n)) {
     img <- icons[[i]]
     h <- 3.0
     w <- h * dim(img)[2] / dim(img)[1]
-    grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(0.5, "npc"),
+    grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(-3.2, "mm"),
                 width = unit(w, "mm"), height = unit(h, "mm"),
                 interpolate = TRUE)
   }
   popViewport()
+  upViewport(0)
 }
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
@@ -3430,7 +3430,7 @@ draw_figure <- function() {
   popViewport()
   print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
-  draw_part_icons(p_expr, expr_icons)
+  draw_part_icons(expr_icons)
   popViewport()
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
@@ -3532,19 +3532,30 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
                      expand = expansion(add = 0.35), position = "bottom") +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
-  coord_fixed() +
   labs(subtitle = NULL) +
+  annotation_custom(bar_grob("\u03c04", "white", "grey20"),
+                    xmin = 6.6, xmax = 8.3, ymin = 6.4, ymax = 8.6) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_text(size = 7),
-        legend.position = c(0.80, 0.80), legend.justification = c(0.5, 0.5),
-        legend.background = element_blank(),
-        legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
-        legend.title = element_text(size = 6),
-        legend.text = element_text(size = 5.5),
+        legend.position = "none",
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+
+## colourbar grob pulled from a donor plot with the same fill scale, so the
+## legends can be drawn inside the empty half of each triangular heatmap
+bar_grob <- function(name, low, high) {
+  d <- data.frame(x = 1, y = seq(0, 1, length.out = 50))
+  g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
+    scale_fill_gradient(low = low, high = high, name = name) +
+    theme_void() +
+    theme(legend.position = "right", legend.direction = "vertical",
+          legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
+          legend.title = element_text(size = 6),
+          legend.text = element_text(size = 5.5))
+  gtable::gtable_filter(ggplotGrob(g), "guide-box")
+}
 
 ## ---- C: Fst heatmap -----------------------------------------------------
 
@@ -3577,18 +3588,15 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   ## the sample axis is identical to panel A, so it is drawn once only
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
-  coord_fixed() +
   labs(subtitle = NULL) +
+  annotation_custom(bar_grob("Fst", "white", "grey20"),
+                    xmin = 1.2, xmax = 2.9, ymin = 6.4, ymax = 8.6) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        legend.position = c(0.20, 0.80), legend.justification = c(0.5, 0.5),
-        legend.background = element_blank(),
-        legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
-        legend.title = element_text(size = 6),
-        legend.text = element_text(size = 5.5),
+        legend.position = "none",
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
 
