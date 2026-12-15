@@ -3565,7 +3565,7 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_text(size = 7),
-        legend.position = "none",
+        legend.position = "none", aspect.ratio = 1,
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
 
@@ -3607,7 +3607,7 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_text(size = 7),
         axis.ticks.y = element_line(linewidth = 0.2),
-        legend.position = "none",
+        legend.position = "none", aspect.ratio = 1,
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
 
@@ -3751,6 +3751,7 @@ if (is.null(ld_bin)) {
         labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
         pub_theme +
         theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+              aspect.ratio = 1,
               plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
     }
   }
