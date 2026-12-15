@@ -3370,6 +3370,7 @@ draw_part_icons <- function(icons) {
   ## the gtable widths are null units, so the panel is located through grid:
   ## convert its npc extent to device inches, then draw there absolutely
   vps <- grid.ls(viewports = TRUE, print = FALSE)$name
+  cat("vps sample:", paste(head(vps, 25), collapse = " | "), "\n")
   pv <- grep("^panel-[0-9]+-[0-9]+$", vps, value = TRUE)
   if (!length(pv)) return(invisible())
   boxes <- lapply(pv, function(v) {
