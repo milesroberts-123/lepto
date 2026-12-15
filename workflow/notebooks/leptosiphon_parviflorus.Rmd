@@ -3395,7 +3395,8 @@ draw_part_icons <- function(icons) {
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
-  facet_grid(region ~ ., scales = "free_y", space = "free_y",
+  ## region strips sit on the left, beside the gene labels
+  facet_grid(region ~ ., scales = "free_y", space = "free_y", switch = "y",
              labeller = label_wrap_gen(width = 18)) +
   scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = -1) +
   labs(x = NULL, y = NULL,
@@ -3412,7 +3413,8 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         legend.text = element_text(size = 6),
         plot.margin = margin(1, 1, 9, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95),
-        strip.text = element_text(size = 5.5, colour = "grey20"),
+        strip.placement = "outside",
+        strip.text.y.left = element_text(size = 5.5, angle = 90, colour = "grey20"),
         panel.spacing.y = unit(1.2, "mm"))
 
 ## ---- assembly -----------------------------------------------------------
