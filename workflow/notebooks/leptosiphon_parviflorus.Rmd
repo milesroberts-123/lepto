@@ -3353,6 +3353,8 @@ lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$
 ## plant-part icons from docs/plant_parts_icons (closed bud and leaf),
 ## tinted to match the library: pink for P, grey for W
 icon_bud  <- png::readPNG("../../docs/plant_parts_icons/bud.png")
+## the bud was traced stem-up; flip it so the stem points down
+icon_bud  <- icon_bud[dim(icon_bud)[1]:1, dim(icon_bud)[2]:1, , drop = FALSE]
 icon_leaf <- png::readPNG("../../docs/plant_parts_icons/leaf.png")
 tint_icon <- function(img, col) {
   rgb <- grDevices::col2rgb(col) / 255
