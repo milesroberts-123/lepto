@@ -3392,10 +3392,11 @@ make_icon_row <- function(icons, at) {
 add_icon_row <- function(p, icons, at, height = unit(4.6, "mm")) {
   g <- ggplotGrob(p)
   pan <- g$layout[grepl("^panel", g$layout$name), ]
-  last_row <- max(pan$b)
-  g <- gtable::gtable_add_rows(g, heights = height, pos = last_row)
+  ## appended after every existing row, so the icons sit under the axis labels
+  n_before <- nrow(g)
+  g <- gtable::gtable_add_rows(g, heights = height, pos = n_before)
   gtable::gtable_add_grob(g, make_icon_row(icons, at),
-                          t = last_row + 1, b = last_row + 1,
+                          t = n_before + 1, b = n_before + 1,
                           l = min(pan$l), r = max(pan$r),
                           name = "icon-row", clip = "off")
 }
