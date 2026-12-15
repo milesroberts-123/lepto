@@ -3542,10 +3542,9 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   scale_fill_gradient(low = "white", high = "grey20", name = "\u03c04") +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
                      expand = expansion(add = 0.35), position = "bottom") +
-  ## the sample axis is drawn on the outer (right) edge of the mirrored panel
+  ## the sample axis is identical to panel A, so none is drawn here
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = pool_lab, expand = expansion(add = 0.35),
-                     position = "right") +
+                     labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
   annotation_custom(bar_grob("\u03c04", "white", "grey20"),
                     xmin = 6.6, xmax = 8.3, ymin = 6.4, ymax = 8.6) +
@@ -3593,8 +3592,8 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
-        axis.text.y = element_text(size = 7),
-        axis.ticks.y = element_line(linewidth = 0.2),
+        axis.text.y = element_blank(),
+        axis.ticks.y = element_blank(),
         legend.position = "none", aspect.ratio = 1,
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
