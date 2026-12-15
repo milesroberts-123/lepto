@@ -3372,25 +3372,36 @@ expr_icons <- lapply(seq_along(grp$values), function(g) {
   img <- if (key$tissue == "Bud") icon_bud else icon_leaf
   tint_icon(img, if (key$color == "P") col_pink else "grey40")
 })
-expr_icon_at <- (grp_start + grp_end) / 2 / nrow(expr_key)
+## category i sits at npc (i - 0.65) / (n - 0.7) inside a discrete scale with
+## expand(add = 0.35), so the group centres map straight onto the panel
+n_lab <- nrow(expr_key)
+expr_icon_at <- ((grp_start + grp_end) / 2 - 0.65) / (n_lab - 0.7)
 
-draw_part_icons <- function(icons) {
-  ## ggplot's panel viewports are not named in this drawing path, so the panel
-  ## rectangle is taken from the rendered figure: the tiles span npc
-  ## 0.121..0.529 of the panel-D cell (measured from main_figure_2 renders)
-  n <- length(icons)
-  pushViewport(viewport(x = unit(0.112, "npc"), y = unit(2.1, "mm"),
-                        width = unit(0.426, "npc"), height = unit(3.6, "mm"),
-                        just = c("left", "bottom"), clip = "off"))
-  for (i in seq_len(n)) {
-    img <- icons[[i]]
-    h <- 3.4
+## icons are added as an extra gtable row under the panel column, so they line
+## up with the category positions exactly instead of relying on measured npc
+make_icon_row <- function(icons, at) {
+  g <- gTree()
+  for (k in seq_along(icons)) {
+    img <- icons[[k]]
+    h <- 3.2
     w <- h * dim(img)[2] / dim(img)[1]
-    grid.raster(img, x = unit(expr_icon_at[i], "npc"), y = unit(0.5, "npc"),
-                width = unit(w, "mm"), height = unit(h, "mm"),
-                interpolate = TRUE)
+    g <- grobTree(g, rasterGrob(img, x = unit(at[k], "npc"),
+                                y = unit(0.5, "npc"),
+                                width = unit(w, "mm"), height = unit(h, "mm"),
+                                interpolate = TRUE))
   }
-  popViewport()
+  g
+}
+
+add_icon_row <- function(p, icons, at, height = unit(4.6, "mm")) {
+  g <- ggplotGrob(p)
+  pan <- g$layout[grepl("^panel", g$layout$name), ]
+  last_row <- max(pan$b)
+  g <- gtable::gtable_add_rows(g, heights = height, pos = last_row)
+  gtable::gtable_add_grob(g, make_icon_row(icons, at),
+                          t = min(pan$l), b = min(pan$l),
+                          l = min(pan$l), r = max(pan$r),
+                          name = "icon-row", clip = "off")
 }
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
@@ -3417,6 +3428,9 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         strip.text.y.left = element_text(size = 5.5, angle = 90, colour = "grey20"),
         panel.spacing.y = unit(1.2, "mm"))
 
+## the plant-part icons ride in their own gtable row beneath the panel
+p_expr_icons <- add_icon_row(p_expr, expr_icons, expr_icon_at)
+
 ## ---- assembly -----------------------------------------------------------
 
 fig_w <- 184; fig_h <- 120          # mm, 2 columns (journal width)
@@ -3436,9 +3450,8 @@ draw_figure <- function() {
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
   draw_tree_panel()
   popViewport()
-  print(p_expr, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
+  print(p_expr_icons, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
-  draw_part_icons(expr_icons)
   popViewport()
 
   tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
