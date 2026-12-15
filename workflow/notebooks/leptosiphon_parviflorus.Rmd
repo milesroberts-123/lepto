@@ -3813,18 +3813,15 @@ draw_figure3 <- function() {
   print(p_c, vp = viewport(layout.pos.col = 2))
   popViewport(2)
 
-  pushViewport(viewport(layout.pos.row = 3))
-  pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.52, 0.48), "npc"))))
-  print(p_d_msmc, vp = viewport(layout.pos.col = 1))
-  print(p_f,      vp = viewport(layout.pos.col = 2))
-  popViewport(2)
+  ## the pi4 vs LD scatter is dropped from the figure for now, so the
+  ## demographic trace takes the full width of the bottom row
+  print(p_d_msmc, vp = viewport(layout.pos.row = 3))
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                         gp = gpar(fontsize = 9, fontface = "bold"))
   tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
   tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag2("C", unit(1, "mm"),                    unit(0.49, "npc") - unit(1, "mm"))
-  tag2("D", unit(0.52, "npc") + unit(1, "mm"), unit(0.49, "npc") - unit(1, "mm"))
   popViewport()
 }
 
