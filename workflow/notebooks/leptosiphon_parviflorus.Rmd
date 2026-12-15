@@ -3369,7 +3369,7 @@ expr_icons <- lapply(seq_len(nrow(expr_key)), function(i) {
 draw_part_icons <- function(p, icons) {
   g <- ggplotGrob(p)
   gw <- convertWidth(g$widths, "npc", valueOnly = TRUE)
-  pan <- g$layout[g$layout$name == "panel", ]
+  pan <- g$layout[grepl("^panel", g$layout$name), ]
   x0 <- sum(gw[seq_len(min(pan$l) - 1)])
   x1 <- x0 + sum(gw[seq(min(pan$l), max(pan$r))])
   n <- length(icons)
@@ -3538,9 +3538,12 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_text(size = 7),
-        legend.key.size = unit(3.5, "mm"),
-        legend.title = element_text(size = 7),
-        legend.text = element_text(size = 6),
+        legend.position = c(0.80, 0.80), legend.justification = c(0.5, 0.5),
+        legend.background = element_blank(),
+        legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
+        legend.title = element_text(size = 6),
+        legend.text = element_text(size = 5.5),
+        plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
 
 ## ---- C: Fst heatmap -----------------------------------------------------
@@ -3555,9 +3558,11 @@ fst_df <- fst_mat %>%
          col = factor(col, levels = pool_lab)) %>%
   filter(as.integer(fst) >= as.integer(col))
 
+## mirrored so A and B read as a pair about the shared sample axis: the lower
+## triangle is right-aligned instead of left-aligned
 fst_df <- fst_df %>%
   mutate(r_i = as.integer(fst), c_i = as.integer(col),
-         xi = c_i,
+         xi = length(pool_lab) + 1 - c_i,
          yi = length(pool_lab) + 1 - r_i)
 
 fst_cut <- stats::quantile(fst_df$Fst, 0.55, na.rm = TRUE)
@@ -3579,9 +3584,12 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
         axis.text.y = element_blank(),
         axis.ticks.y = element_blank(),
-        legend.key.size = unit(3.5, "mm"),
-        legend.title = element_text(size = 7),
-        legend.text = element_text(size = 6),
+        legend.position = c(0.20, 0.80), legend.justification = c(0.5, 0.5),
+        legend.background = element_blank(),
+        legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
+        legend.title = element_text(size = 6),
+        legend.text = element_text(size = 5.5),
+        plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
 
 ## ---- D: MSMC2 demographic history ---------------------------------------
@@ -3710,12 +3718,12 @@ if (is.null(ld_bin)) {
       e_sub <- if (is.null(e_stats)) {
         sprintf("n = %d windows", nrow(pi_ld2))
       } else {
-        bquote(atop(
+        bquote(
           r == .(sprintf("%.2f", e_stats[["r"]])) ~
             "[" * .(sprintf("%.2f", e_stats[["ci_lower"]])) * ", " *
-            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]",
-          p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
-            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]]))))
+            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]" * "," ~
+            p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
+            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]])))
       }
       p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
