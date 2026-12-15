@@ -3271,29 +3271,33 @@ draw_tree_panel <- function() {
     ty <- (Ntip(tr) + 3) / 2 - seq_len(Ntip(tr))
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
-         x.lim = c(0, xl * 2.55), y.lim = c(-2.0, Ntip(tr) + 1.2))
+         x.lim = c(0, xl * 2.75), y.lim = c(-2.0, Ntip(tr) + 1.2))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
-    ## dS against the hap2 ortholog: a brace from each hap1 copy to the g145035
-    ## tip, drawn in the tree's own user coordinates
-    if (!is.null(ty) && nrow(ds_lab)) {
-      hap2_i  <- match("hap2 g145035", tr$tip.label)
-      ds_show <- ds_lab[order(gene)]
-      for (k in seq_len(nrow(ds_show))) {
-        i <- match(paste("hap1", ds_show$gene[k]), tr$tip.label)
-        if (is.na(i) || is.na(hap2_i)) next
-        xk <- xl * (1.95 + 0.17 * (k - 1))
-        segments(xk, ty[i], xk, ty[hap2_i], lwd = 0.6, xpd = NA)
-        segments(xk, ty[i], xk - xl * 0.035, ty[i], lwd = 0.6, xpd = NA)
-        segments(xk, ty[hap2_i], xk - xl * 0.035, ty[hap2_i], lwd = 0.6, xpd = NA)
-        ## rotated so the label runs along the brace instead of across the
-        ## neighbouring rows
-        text(xk + xl * 0.06, (ty[i] + ty[hap2_i]) / 2,
-             sprintf("dS %.3f", ds_show$ds[k]), srt = 90,
-             adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
+    ## dS for every pair of the four genes shown, as a brace between the two
+    ## tips and the yn00 value alongside it
+    if (!is.null(ty) && nrow(ds_pairs)) {
+      tip_of <- function(g) paste(ifelse(g == "g145035", "hap2", "hap1"), g)
+      pr <- ds_pairs[a != b & !is.na(ds)]
+      pr <- pr[!duplicated(paste(pmin(a, b), pmax(a, b)))]
+      pr[, c("tip_a", "tip_b") := .(tip_of(a), tip_of(b))]
+      pr[, ia := match(tip_a, tr$tip.label)][, ib := match(tip_b, tr$tip.label)]
+      pr <- pr[!is.na(ia) & !is.na(ib)]
+      ## longest spans sit nearest the tree so the brackets nest outward
+      pr[, span := abs(ty[ia] - ty[ib])]
+      setorder(pr, -span, ia)
+      for (k in seq_len(nrow(pr))) {
+        i <- pr$ia[k]; j <- pr$ib[k]
+        xk <- xl * (1.85 + 0.135 * (k - 1))
+        segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
+        segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
+        segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
+        text(xk + xl * 0.05, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
+             srt = 90, adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
       }
-
+      ## one label for the whole brace block
+      text(xl * 1.85, min(ty[c(pr$ia, pr$ib)]) - 0.9, "dS",
+           adj = c(0, 0.5), cex = 0.45, xpd = NA, col = "grey20")
     }
-
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
