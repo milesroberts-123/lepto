@@ -3367,24 +3367,31 @@ expr_icons <- lapply(seq_len(nrow(expr_key)), function(i) {
 })
 
 draw_part_icons <- function(icons) {
-  ## gtable widths are null units and cannot be converted, so the icons are
-  ## drawn inside ggplot's own panel viewport instead
+  ## the gtable widths are null units, so the panel is located through grid:
+  ## convert its npc extent to device inches, then draw there absolutely
   vps <- grid.ls(viewports = TRUE, print = FALSE)$name
-  pv <- sort(grep("^panel-[0-9]+-1$", vps, value = TRUE))
+  pv <- grep("^panel-[0-9]+-[0-9]+$", vps, value = TRUE)
   if (!length(pv)) return(invisible())
-  seekViewport(pv[length(pv)])
-  pushViewport(viewport(clip = "off"))
+  boxes <- lapply(pv, function(v) {
+    seekViewport(v)
+    c(x0 = convertX(unit(0, "npc"), "in", value = TRUE),
+      x1 = convertX(unit(1, "npc"), "in", value = TRUE),
+      y0 = convertY(unit(0, "npc"), "in", value = TRUE))
+  })
+  upViewport(0)
+  boxes <- do.call(rbind, boxes)
+  x0 <- min(boxes[, "x0"]); x1 <- max(boxes[, "x1"])
+  y_bot <- min(boxes[, "y0"])
   n <- length(icons)
   for (i in seq_len(n)) {
     img <- icons[[i]]
     h <- 3.0
     w <- h * dim(img)[2] / dim(img)[1]
-    grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(-3.2, "mm"),
+    grid.raster(img, x = unit(x0 + (i - 0.5) / n * (x1 - x0), "in"),
+                y = unit(y_bot - 2.6, "in"),
                 width = unit(w, "mm"), height = unit(h, "mm"),
                 interpolate = TRUE)
   }
-  popViewport()
-  upViewport(0)
 }
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
