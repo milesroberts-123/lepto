@@ -1,3 +1,7 @@
+# k-mer counting, group k-mer sets, and read mapping to references.
+# Chain: CRAM -> fastq -> fastp -> kmc -> group intersect/union/subtract
+#        -> filtered kmers -> BWA mem -> bam/bed -> minimap2 ref alignment.
+
 rule samtools_fastq:
     input:
         cram=lambda wildcards: cram_paths[wildcards.ID]
@@ -13,7 +17,8 @@ rule fastp:
     input:
         "results/samtools/{ID}.fq",
     output:
-        temp("results/fastp/{ID}.fastq.gz")
+        fastq="results/fastp/{ID}.fastq",
+        json="results/fastp/{ID}.json"
     conda:
         "../envs/fastp.yaml"
     params:
@@ -33,13 +38,14 @@ rule fastp:
             --cut_tail \
             --cut_tail_window_size {params.window_length} \
             --cut_tail_mean_quality {params.qual_thresh} \
+            --json {output.json} \
             -i {input} \
-            -o {output}
+            -o {output.fastq}
         """
 
 rule kmc_count:
     input:
-        "results/fastp/{ID}.fastq.gz"
+        "results/fastp/{ID}.fastq"
     output:
         pre=temp("results/kmc/{ID}/kmc_db.kmc_pre"),
         suf=temp("results/kmc/{ID}/kmc_db.kmc_suf")
@@ -73,12 +79,12 @@ rule kmc_intersect_group:
         dbs=expand(["results/kmc/{ID}/kmc_db.kmc_pre", "results/kmc/{ID}/kmc_db.kmc_suf"],
                    ID=lambda wildcards: samples_by_group[wildcards.group])
     output:
-        pre=temp("results/grouped/{group}.kmc_pre"),
-        suf=temp("results/grouped/{group}.kmc_suf"),
-        complex=temp("results/grouped/{group}.complex")
+        pre=temp("results/intersect/{group}.kmc_pre"),
+        suf=temp("results/intersect/{group}.kmc_suf"),
+        complex=temp("results/intersect/{group}.complex")
     conda: "../envs/kmc.yaml"
     params:
-        depth=config.get("kmc_intersect_depth", 100)
+        depth=config.get("kmc_intersect_depth", 1000)
     shell:
         """
         mkdir -p results/grouped
@@ -87,7 +93,35 @@ rule kmc_intersect_group:
             echo "INPUT:"
             printf '%s\\n' {input.dbs} | grep '\\.kmc_pre$' | sed 's/\\.kmc_pre$//' | awk '{{print "set" NR " = " $0 " -ci1"}}'
             echo "OUTPUT:"
-            printf "results/grouped/{wildcards.group} = "
+            printf "results/intersect/{wildcards.group} = "
+            printf '%s\\n' {input.dbs} | grep '\\.kmc_pre$' | sed 's/\\.kmc_pre$//' | awk '{{printf "%sset%d", (NR>1?" * ":""), NR}} END{{print ""}}'
+            echo "OUTPUT_PARAMS:"
+            echo "-cs{params.depth}"
+        }} > {output.complex}
+
+        kmc_tools -t{threads} complex {output.complex}
+        """
+
+rule kmc_union_group:
+    input:
+        dbs=expand(["results/kmc/{ID}/kmc_db.kmc_pre", "results/kmc/{ID}/kmc_db.kmc_suf"],
+                   ID=lambda wildcards: samples_by_group[wildcards.group])
+    output:
+        pre=temp("results/union/{group}.kmc_pre"),
+        suf=temp("results/union/{group}.kmc_suf"),
+        complex=temp("results/union/{group}.complex")
+    conda: "../envs/kmc.yaml"
+    params:
+        depth=config.get("kmc_intersect_depth", 1000)
+    shell:
+        """
+        mkdir -p results/grouped
+
+        {{
+            echo "INPUT:"
+            printf '%s\\n' {input.dbs} | grep '\\.kmc_pre$' | sed 's/\\.kmc_pre$//' | awk '{{print "set" NR " = " $0 " -ci1"}}'
+            echo "OUTPUT:"
+            printf "results/union/{wildcards.group} = "
             printf '%s\\n' {input.dbs} | grep '\\.kmc_pre$' | sed 's/\\.kmc_pre$//' | awk '{{printf "%sset%d", (NR>1?" + ":""), NR}} END{{print ""}}'
             echo "OUTPUT_PARAMS:"
             echo "-cs{params.depth}"
@@ -96,10 +130,11 @@ rule kmc_intersect_group:
         kmc_tools -t{threads} complex {output.complex}
         """
 
+
 rule kmc_subtract:
     input:
-        target_db=["results/grouped/{group}.kmc_pre", "results/grouped/{group}.kmc_suf"],
-        other_dbs=expand(["results/grouped/{other}.kmc_pre", "results/grouped/{other}.kmc_suf"],
+        target_db=["results/intersect/{group}.kmc_pre", "results/intersect/{group}.kmc_suf"],
+        other_dbs=expand(["results/union/{other}.kmc_pre", "results/union/{other}.kmc_suf"],
                         other=lambda wildcards: [g for g in groups if g != wildcards.group])
     output:
         pre=temp("results/specific/{group}_specific.kmc_pre"),
@@ -111,13 +146,13 @@ rule kmc_subtract:
         mkdir -p results/specific
 
         if [ -z "{input.other_dbs}" ]; then
-            cp results/grouped/{wildcards.group}.kmc_pre {output.pre}
-            cp results/grouped/{wildcards.group}.kmc_suf {output.suf}
+            cp results/intersect/{wildcards.group}.kmc_pre {output.pre}
+            cp results/intersect/{wildcards.group}.kmc_suf {output.suf}
             touch {output.complex}
         else
             {{
                 echo "INPUT:"
-                target_prefix=$(echo results/grouped/{wildcards.group}.kmc_pre | sed 's/\\.kmc_pre$//')
+                target_prefix=$(echo results/intersect/{wildcards.group}.kmc_pre | sed 's/\\.kmc_pre$//')
                 echo "target = $target_prefix -ci1"
                 printf '%s\\n' {input.other_dbs} | grep '\\.kmc_pre$' | sed 's/\\.kmc_pre$//' | awk '{{print "set" NR " = " $0 " -ci1"}}'
                 echo "OUTPUT:"
@@ -129,63 +164,99 @@ rule kmc_subtract:
         fi
         """
 
-rule kmc_filter_reads:
+rule kmc_dump_kmers:
     input:
-        kmc_db=["results/specific/{group}_specific.kmc_pre", "results/specific/{group}_specific.kmc_suf"],
-        fastq="results/fastp/{ID}.fastq.gz"
+        kmc_db=["results/specific/{group}_specific.kmc_pre", "results/specific/{group}_specific.kmc_suf"]
     output:
-        filtered=temp("results/filtered/{group}/{ID}_filtered.fastq")
+        temp("results/specific/{group}.dump")
+    conda: "../envs/kmc.yaml"
+    shell:
+        """
+        db_prefix=$(echo {input.kmc_db[0]} | sed 's/\\.kmc_pre$//')
+        kmc_tools -t{threads} transform "$db_prefix" dump {output}
+        """
+
+rule filter_dump:
+    input:
+        "results/specific/{group}.dump"
+    output:
+        temp("results/specific/{group}_40.dump")
     conda: "../envs/kmc.yaml"
     params:
-        min_support=config["filter_min_kmer_support"]
+        threshold=config["bwa_count_threshold"]
     shell:
-        """
-        mkdir -p results/filtered/{wildcards.group}
+        "awk '($2 >= {params.threshold})' {input} > {output}"
 
-        db_prefix=$(echo {input.kmc_db[0]} | sed 's/\\.kmc_pre$//')
-        kmc_tools -t{threads} filter "$db_prefix" {input.fastq} {output.filtered} -ci{params.min_support}
-        """
-
-rule combine_group_reads:
+rule dump_to_fasta:
     input:
-        reads=lambda wildcards: expand(
-            "results/filtered/{group}/{ID}_filtered.fastq",
-            group=wildcards.group,
-            ID=samples_by_group[wildcards.group]
-        )
+        "results/specific/{group}_40.dump"
     output:
-        all_reads=temp("results/combined/{group}_combined.fastq.gz")
+        temp("results/specific/{group}_40.fasta")
+    conda: "../envs/kmc.yaml"
     shell:
-        """
-        mkdir -p results/combined
-        cat {input.reads} | gzip > {output.all_reads}
-        """
+        "awk '{{print \">kmer_\" NR \"\\n\" $1}}' {input} > {output}"
 
-rule metaspades:
+rule bwa_index:
     input:
-        reads="results/combined/{group}_combined.fastq.gz"
+        "../resources/reference/{ref_name}.fasta"
     output:
-        assembly="results/assembly/{group}_assembly.fasta"
-    conda: "../envs/metaspades.yaml"
+        amb="../resources/reference/{ref_name}.fasta.amb",
+        ann="../resources/reference/{ref_name}.fasta.ann",
+        bwt="../resources/reference/{ref_name}.fasta.bwt",
+        pac="../resources/reference/{ref_name}.fasta.pac",
+        sa="../resources/reference/{ref_name}.fasta.sa"
+    conda: "../envs/bwa.yaml"
+    shell:
+        "bwa index {input}"
+
+rule bwa_mem:
+    input:
+        fasta="results/specific/{group}_40.fasta",
+        ref="../resources/reference/{ref_name}.fasta",
+        index=rules.bwa_index.output
+    output:
+        "results/bwa/{ref_name}/{group}.bam"
+    conda: "../envs/bwa.yaml"
     params:
-        kmers=config["metaspades_kmers"],
-        mem=config["metaspades_mem"],
-        tmp_dir=config["metaspades_tmp_dir"]
+        k=config["bwa_k"],
+        A=config["bwa_A"],
+        B=config["bwa_B"],
+        O=config["bwa_O"],
+        E=config["bwa_E"],
+        L=config["bwa_L"],
+        T=config["bwa_T"]
     shell:
-        """
-        outdir=$(dirname {output.assembly})/metaspades_{wildcards.group}
-        rm -rf "$outdir"
-        mkdir -p "$outdir"
+        "bwa mem -t {threads} -k {params.k} -A {params.A} -B {params.B} -O {params.O} -E {params.E} -L {params.L} -T {params.T} -a {input.ref} {input.fasta} | samtools sort -@ {threads} -o {output}"
 
-        spades.py \
-            --meta \
-            -m {params.mem} \
-            -t {threads} \
-            -k {params.kmers} \
-            -s {input.reads} \
-            --tmp-dir {params.tmp_dir} \
-            -o "$outdir"
+rule samtools_index:
+    input:
+        "results/bwa/{ref_name}/{group}.bam"
+    output:
+        "results/bwa/{ref_name}/{group}.bam.bai"
+    conda: "../envs/bwa.yaml"
+    shell:
+        "samtools index {input}"
 
-        cp "$outdir"/scaffolds.fasta {output.assembly}
-        rm -rf "$outdir"
-        """
+rule bam_to_bed:
+    input:
+        "results/bwa/{ref_name}/{group}.bam"
+    output:
+        "results/bwa/{ref_name}/{group}.bed"
+    conda: "../envs/bwa.yaml"
+    params:
+        merge_distance=config["bwa_merge_distance"]
+    shell:
+        "samtools view -b -F 4 {input} | bedtools bamtobed -i - | sort -k1,1 -k2,2n | bedtools merge -d {params.merge_distance} -i - > {output}"
+
+rule minimap2_refs:
+    input:
+        query="../resources/reference/{query}.fasta",
+        target="../resources/reference/{target}.fasta"
+    output:
+        "results/minimap2/{query}_vs_{target}.paf"
+    conda: "../envs/minimap2.yaml"
+    params:
+        f=config["minimap2_f"]
+    shell:
+        "minimap2 -t {threads} -f {params.f} {input.target} {input.query} > {output}"
+

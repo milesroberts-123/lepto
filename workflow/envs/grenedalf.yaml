@@ -1,6 +1,6 @@
-name: metaspades
+name: grenedalf
 channels:
   - conda-forge
   - bioconda
 dependencies:
-  - spades=4.3.0
+  - grenedalf=0.6.3

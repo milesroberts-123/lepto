@@ -1,0 +1,7 @@
+name: busco
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - busco=6.1.0
+  - seqkit=2.13.0

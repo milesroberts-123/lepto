@@ -1,35 +1,95 @@
 executor: slurm
-jobs: 100
+jobs: 100000
+cores: 100
 
 default-resources:
   slurm_account: "co_moilab"
   slurm_partition: "savio3_htc"
   slurm_qos: "savio_lowprio"
+  #slurm_partition: "savio4_htc"
+  #slurm_qos: "moilab_htc4_normal"
+  #slurm_extra: "'--exclude=n0050.savio4,n4252.savio4,n4254.savio4,n0203.savio4'"
   mem_mb: 0
+  mem_mb_per_cpu: 0
   disk_mb: 0
   cpus_per_task: 1
   mem_per_cpu: 0
   ntasks: 1
   threads: 1
   runtime: 60
-  
+
 set-threads:
-   samtools_fastq: 4
-   fastp: 8
-   kmc_count: 8
-   kmc_intersect_group: 4
-   kmc_subtract: 4
-   kmc_filter_reads: 4
-   combine_group_reads: 1
-   metaspades: 4
+  samtools_fastq: 4
+  fastp: 8
+  kmc_count: 8
+  kmc_intersect_group: 4
+  kmc_subtract: 4
+  bwa_mem: 8
+  panther_hmmsearch: 8
+  orthofinder_run: 32
+  msmc2_run: 4
+  msmc2_cds_mask: 4
+  msmc2_bootstrap_rep: 8
+  featurecounts_run: 4
+  braker_featurecounts_run: 4
+  minimap2_asm_paf: 16
+  vg_autoindex: 2
+  vg_giraffe: 12
+  vg_surject: 8
+  samtools_sort_vg: 8
+  grenedalf_diversity_interval: 4
+  grenedalf_diversity_genome: 4
+  grenedalf_diversity_interval_pooled: 4
+  grenedalf_depth_bins: 1
+  grenedalf_frequency: 4
+  grenedalf_fst_interval: 8
+  grenedalf_fst_genome: 8
+  sourmash_sketch: 1
+  seqkit_sliding: 4
+  minimap2_svim_asm: 16
+  samtools_sort_svim: 2
+  bcftools_norm_svim: 2
+  minimap2_braker_paf: 16
+  sra_download: 1
+  odb_download: 1
+  fastp_rna: 8
+  hisat2_index: 1
+  hisat2_align: 16
+  braker_run: 32
+  freqk_count: 16
+  freqk_index: 4
+  freqk_exclusion_sites: 2
+  freqk_exclusion_bed: 2
+  freqk_filter_vcf: 2
+  mcscanx_blastp: 16
+  anchorwave_pair_splice_backbone: 8
+  anchorwave_pair_splice_variant: 8
+  anchorwave_pair_genoali: 2
+  vigs_target: 2
+  vigs_kmers: 8
+  vigs_locate: 8
+  vigs_mummer: 8
+  vigs_verify: 8
+  vigs_map: 4
+  kmate_build_index: 24
+  kmate_build_kmer_pa: 2
+  kmate_build_var_pa: 2
+  kmate_kmer_db: 4
+  kmate_run: 8
+  busco_lineage_download: 1
+  busco_proteins_select: 4
+  busco_proteins: 16
+  busco_genome: 32
+  mk_codon_align: 16
+  mk_codeml: 16
 
 set-resources:
   samtools_fastq:
     cpus_per_task: 4
-    runtime: 60
+    runtime: 240
   fastp:
     cpus_per_task: 8
-    runtime: 60
+    runtime: "max(4*input.size_mb/(1024*threads), 10)"
   kmc_count:
     cpus_per_task: 8
     runtime: 120
@@ -39,12 +99,292 @@ set-resources:
   kmc_subtract:
     cpus_per_task: 4
     runtime: 120
-  kmc_filter_reads:
+  bwa_mem:
+    cpus_per_task: 8
+    runtime: 120
+  panther_hmmsearch:
+    cpus_per_task: 8
+    runtime: 60
+  orthofinder_stage:
+    runtime: 10
+  orthofinder_run:
+    slurm_account: "co_moilab"
+    slurm_partition: "savio4_htc"
+    slurm_qos: "moilab_htc4_normal"
+    cpus_per_task: 32
+    runtime: 720
+  featurecounts_run:
     cpus_per_task: 4
     runtime: 60
-  combine_group_reads:
+  braker_featurecounts_run:
+    cpus_per_task: 4
+    runtime: 120
+  degenotate_run:
+    cpus_per_task: 8
+    runtime: 120
+  minimap2_asm_paf:
+    cpus_per_task: 16
+    runtime: 120
+  vg_autoindex:
+    cpus_per_task: 32
+    # passed to vg autoindex itself (-M in-process cap), not a slurm mem request
+    max_mem: "32G"
+    runtime: 240
+  vg_giraffe:
+    cpus_per_task: 16
+    runtime: "max(4*input.size_mb/1024, 20)"
+  vg_surject:
+    cpus_per_task: 8
+    runtime: "max(4*input.size_mb/1024, 20)"
+  samtools_sort_vg:
+    cpus_per_task: 8
+    runtime: 360
+  picard_reorder_sam:
+    runtime: 1440
+  samtools_index_reordered:
+    runtime: 360
+  samtools_mpileup:
+    runtime: 360
+  grenedalf_diversity_interval:
+    cpus_per_task: 4
+    runtime: 1440
+  grenedalf_depth_bins:
+    # one streaming pass over the pool's genome-wide frequency CSV (~45 min)
+    cpus_per_task: 1
+    runtime: 180
+  grenedalf_diversity_interval_pooled:
+    cpus_per_task: 4
+    runtime: 1440
+  grenedalf_diversity_genome:
+    cpus_per_task: 4
+    runtime: 1440
+  grenedalf_frequency:
+    cpus_per_task: 4
+    runtime: 1440
+  grenedalf_fst_genome:
+    cpus_per_task: 8
+    runtime: 1440
+  grenedalf_fst_interval:
+    cpus_per_task: 8
+    runtime: 1440
+  sourmash_sketch:
+    cpus_per_task: 1
+    runtime: 60
+  msmc2_faidx:
+    runtime: 60
+  msmc2_contigs:
+    runtime: 10
+  msmc2_callable_mask:
+    cpus_per_task: 1
+    runtime: 180
+  msmc2_cds_mask:
+    cpus_per_task: 4
+    runtime: 240
+  msmc2_filter_snps:
+    cpus_per_task: 1
+    runtime: 60
+  msmc2_het_vcf:
+    cpus_per_task: 1
+    runtime: 20
+  msmc2_subset_vcf:
+    cpus_per_task: 1
+    runtime: 20
+  msmc2_subset_mask:
+    runtime: 10
+  msmc2_generate:
+    cpus_per_task: 1
+    runtime: 30
+  msmc2_run:
+    cpus_per_task: 4
+    runtime: 1440
+  msmc2_bootstrap_resample:
+    cpus_per_task: 1
+    runtime: 180
+  msmc2_bootstrap_rep:
+    # each replicate reads ~3 Gb of resampled multihetsep (30 pseudo-chromosomes
+    # x 20 chunks x 5 Mb); at 4 cores (16 GB derived on savio4_htc) msmc2 was
+    # killed mid-run, 8 cores gives 32 GB
+    cpus_per_task: 8
+    runtime: 480
+  msmc2_bootstrap_collect:
+    cpus_per_task: 1
+    runtime: 20
+  seqkit_sliding:
     cpus_per_task: 4
     runtime: 60
-  metaspades:
+  minimap2_svim_asm:
+    cpus_per_task: 32
+    runtime: 480
+  samtools_sort_svim:
     cpus_per_task: 4
+    runtime: 360
+  samtools_index_svim:
+    runtime: 60
+  bcftools_norm_svim:
+    cpus_per_task: 2
+    runtime: 120
+  bgzip_tabix_svim_vcf:
+    runtime: 60
+  braker_run:
+    cpus_per_task: 56
+    runtime: 10080
+  svim_asm_run:
+    cpus_per_task: 1
+    runtime: 1440
+  minimap2_braker_paf:
+    cpus_per_task: 16
+    runtime: 360
+  sra_download:
+    cpus_per_task: 1
+    runtime: 720
+  odb_download:
+    cpus_per_task: 1
+    runtime: 240
+  fastp_rna:
+    cpus_per_task: 8
+    runtime: "max(2*input.size_mb/(1024*threads), 10)"
+  hisat2_index:
+    cpus_per_task: 1
+    runtime: 120
+  hisat2_align:
+    cpus_per_task: 16
+    runtime: "max(4*input.size_mb/1024, 20)"
+  freqk_exclusion_sites:
+    cpus_per_task: 2
+    runtime: 480
+  freqk_exclusion_bed:
+    cpus_per_task: 2
+    runtime: 120
+  freqk_filter_vcf:
+    cpus_per_task: 2
+    runtime: 120
+  mcscanx_blastp:
+    cpus_per_task: 16
+    runtime: 960
+  mcscanx_run:
+    cpus_per_task: 1
+    runtime: 120
+  freqk_index:
+    cpus_per_task: 4
+    runtime: 240
+  freqk_var_dedup:
+    cpus_per_task: 16
+    runtime: 240
+  freqk_ref_dedup:
+    cpus_per_task: 16
+    runtime: 480
+  freqk_count:
+    cpus_per_task: 32
+    runtime: "max(4*input.size_mb/1024, 20)"
+  freqk_call:
+    cpus_per_task: 8
+    runtime: 60
+  anchorwave_pair_extract_backbone:
+    cpus_per_task: 1
+    runtime: 30
+  anchorwave_pair_extract_variant:
+    cpus_per_task: 1
+    runtime: 30
+  anchorwave_pair_gff2seq:
+    cpus_per_task: 1
+    runtime: 30
+  anchorwave_pair_splice_backbone:
+    cpus_per_task: 8
+    runtime: 240
+  anchorwave_pair_splice_variant:
+    cpus_per_task: 8
+    runtime: 240
+  anchorwave_pair_genoali:
+    cpus_per_task: 8
+    runtime: 720
+  vigs_target:
+    cpus_per_task: 2
+    runtime: 60
+  vigs_kmers:
+    cpus_per_task: 8
+    runtime: 120
+  vigs_locate:
+    cpus_per_task: 8
+    runtime: 360
+  vigs_mummer:
+    # MUMmer4 builds a suffix array over the 424 Mb CDS set: a few GB for the
+    # array plus overhead. 8 cores -> 32 GB of derived memory on savio4_htc.
+    cpus_per_task: 8
+    runtime: 480
+  vigs_verify:
+    # same mummer suffix array as vigs_mummer, but over all candidate windows at
+    # once. It was OOM-killed at the 1-core default (4 GB), hence 8 cores.
+    cpus_per_task: 8
+    runtime: 480
+  vigs_map:
+    # bwa index + mem of the small k-mer fasta, then samtools sort+index
+    cpus_per_task: 4
+    runtime: 240
+  kmate_build_index:
+    # peak RSS is the stage-3 jellyfish count of the ~2 Gbp segment FASTA
+    # (51.3 GB observed on hap2_vs_hap1); 24 cores -> 96 GB of derived memory
+    cpus_per_task: 24
+    runtime: 1440
+  kmate_build_kmer_pa:
+    cpus_per_task: 4
+    runtime: 240
+  kmate_build_var_pa:
+    cpus_per_task: 2
+    runtime: 120
+  kmate_kmer_db:
+    # panel-only counts (kmate 0.1.6 --kmer-pa-prefix): the hash holds the
+    # panel's k-mers, not the pool's, so ~2 GB instead of ~24-128 GB. Counts
+    # are identical to a genome-wide count. Never pass mem_mb on savio4_htc.
+    cpus_per_task: 4
+    runtime: "max(4*input.size_mb/1024, 240)"
+  kmate_run:
+    # queries the panel-only read DB (a few GB), so a small job is enough
+    cpus_per_task: 8
+    runtime: "max(4*input.size_mb/1024, 480)"
+  ldx_run:
+    cpus_per_task: 4
+    runtime: 1440
+  cds_windows_faidx:
+    runtime: 30
+  cds_windows_cds_bed:
+    runtime: 30
+  cds_windows_windows:
+    runtime: 30
+  busco_lineage_download:
+    cpus_per_task: 1
+    runtime: 60
+  busco_proteins_select:
+    cpus_per_task: 4
+    runtime: 30
+  busco_proteins:
+    cpus_per_task: 16
+    runtime: 480
+  busco_genome:
+    # genome mode is the memory-heavy BUSCO mode (tblastn/miniprot over the
+    # assembly); 1.5 Gb assembly needed ~1-3 h at 32 cores
+    cpus_per_task: 32
+    runtime: 600
+  mk_ortholog_pairs:
+    cpus_per_task: 1
+    runtime: 60
+  mk_cds_extract:
+    cpus_per_task: 2
+    runtime: 120
+  mk_codon_align:
+    cpus_per_task: 16
+    runtime: 1440
+  mk_frequency_filter:
+    cpus_per_task: 1
+    runtime: 480
+  mk_polymorphism:
+    cpus_per_task: 16
+    runtime: 1440
+  mk_divergence:
+    cpus_per_task: 4
+    runtime: 480
+  mk_codeml:
+    cpus_per_task: 16
+    runtime: 1440
+  mk_stats:
+    cpus_per_task: 2
     runtime: 60

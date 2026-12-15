@@ -1,0 +1,4141 @@
+---
+title: "Investigate pink/white polymorphism in Leptosiphon parviflorus"
+output: html_notebook
+---
+
+# clean slate
+
+```{r}
+rm(list = ls())
+gc()
+.rs.restartR(clean = TRUE)
+```
+
+# set-up
+
+```{r}
+library(ggplot2)
+library(tidyverse)
+library(data.table)
+library(ggforce)
+library(ape)
+library(scico)
+library(rventures)
+
+# date
+today <- Sys.Date()
+
+# global ggplot2 theme
+theme_set(
+  theme_minimal() +
+    theme(
+      text = element_text(
+        size = 16,
+        family = "Helvetica",
+        colour = "black"
+      ),
+      axis.text = element_text(colour = "black"),
+      plot.title = element_text(hjust = 0.5),
+      strip.text = element_text(colour = "black"),
+      panel.grid.minor = element_blank()
+    )
+)
+
+# --- publication figure sizing -------------------------------------------
+# Every exported figure is drawn at its final physical size, so Illustrator
+# can place it at 100% and font sizes / stroke widths stay as authored.
+# Widths come from a fixed canvas set; do not invent intermediate values.
+
+# Science Advances, Guide to preparing figures (docs/sciadv_guide_to_preparing_figures_2026.pdf):
+#   widths are 1 column (90 mm) or 2 columns (184 mm); an intermediate width
+#   must not exceed 144 mm. Depth <= 227.5 mm absolute, but <= 199 mm is
+#   recommended so the legend still fits. Panel letters 9 pt bold, axis type
+#   8 pt (6 pt minimum), line weights >= 0.28 pt, files RGB.
+fig_w_single <- 90    # mm, one column
+fig_w_1p5    <- 144   # mm, widest allowed intermediate width
+fig_w_double <- 184   # mm, two columns
+fig_h_max    <- 199   # mm, recommended maximum depth for a 2-column figure
+
+# --- shared figure colours -----------------------------------------------
+# Taken from scico's diverging "bam" palette, which runs dark plum -> pink ->
+# white -> green. The pink end is the universal colour for pink flower
+# material, and the green end is the outgroup clade; both are sampled at the
+# same distance from the neutral midpoint so neither is the extreme.
+col_pink  <- "#AF4D96"   # bam, begin = 0.15
+col_green <- "#578A37"   # bam, begin = 0.85
+col_grey  <- "grey45"
+
+# Base theme for export. All text sizes derive from base_size, so switching
+# size here resizes every label consistently. Use screen theme for working,
+# this one for anything that leaves the notebook.
+pub_theme <- theme_classic(base_size = 9) +
+  theme(
+    text = element_text(family = "Helvetica", colour = "black"),
+    axis.text = element_text(colour = "black", size = rel(0.9)),
+    strip.text = element_text(colour = "black", size = rel(0.95)),
+    legend.text = element_text(size = rel(0.9)),
+    legend.title = element_text(size = rel(0.95)),
+    plot.title = element_text(hjust = 0.5, size = rel(1)),
+    panel.grid.minor = element_blank(),
+    strip.background = element_blank()
+  )
+
+# Export helper: cairo_pdf for vector with embedded fonts, plus a 600 dpi
+# PNG for quick inspection. Both at width_mm x height_mm, never resized.
+# Appends one row per figure to the manifest so assembly is a checklist.
+save_fig <- function(plot, name, width_mm = fig_w_double,
+                     height_mm = fig_w_1p5, dir = NULL) {
+  if (is.null(dir)) dir <- file.path("../../results/by-date", today)
+  dir.create(dir, showWarnings = FALSE, recursive = TRUE)
+  stem <- file.path(dir, name)
+
+  ## pub_theme is added last, so re-assert the panel type size after it,
+  ## otherwise theme_classic's default subtitle (about 9 pt) wins
+  ## the journal's minimum type size is 6 pt, so the export theme must not
+  ## set anything smaller
+  export_theme <- pub_theme +
+    theme(plot.subtitle = element_text(size = 8, hjust = 0),
+          legend.text = element_text(size = 6),
+          legend.title = element_text(size = 7),
+          legend.key.size = unit(3, "mm"))
+  ggsave(paste0(stem, ".pdf"), plot + export_theme,
+         width = width_mm, height = height_mm, units = "mm",
+         device = cairo_pdf, bg = "white")
+  ggsave(paste0(stem, ".png"), plot + export_theme,
+         width = width_mm, height = height_mm, units = "mm",
+         dpi = 600, bg = "white")
+
+  manifest <- file.path(dir, "figure_manifest.tsv")
+  row <- data.frame(name = name, width_mm = width_mm, height_mm = height_mm,
+                    file = paste0(stem, ".pdf"), when = as.character(Sys.time()))
+  fwrite(row, manifest, sep = "\t", append = file.exists(manifest),
+         col.names = !file.exists(manifest))
+  invisible(stem)
+}
+```
+
+# sift interproscan output
+
+```{r}
+
+part1 <- fread("../../resources/interproscan/iprscan5-R20260721-003940-0554-50156080-p1m.tsv")
+
+part2 <- fread("../../resources/interproscan/iprscan5-R20260721-003958-0335-42354918-p2m.tsv")
+
+interproscan_results <- rbind(part1, part2)
+
+panther_results <- interproscan_results %>% 
+  filter(V4 == "PANTHER") %>%
+  filter(!str_detect(V6, "POLYMERASE")) %>%
+  filter(!str_detect(V6, "TRANSPOSASE")) %>%
+  filter(!str_detect(V6, "DUF"))
+
+```
+
+# dotplots
+
+## haplotype 1 vs primary
+
+```{r}
+# ---- 1. Read PAF ----
+paf_cols <- c("qname", "qlen", "qstart", "qend", "strand",
+              "tname", "tlen", "tstart", "tend",
+              "nmatch", "alen", "mapq")
+
+paf <- read_tsv("../../resources/dotplots/hap1_vs_primary.paf", col_names = FALSE, col_types = cols(.default = "c"))
+paf <- paf[, 1:12]                      # keep only the 12 mandatory columns
+colnames(paf) <- paf_cols
+
+paf <- paf %>%
+  mutate(across(c(qlen, qstart, qend, tlen, tstart, tend, nmatch, alen, mapq), as.numeric),
+         pident = nmatch / alen)        # approximate % identity per alignment block
+
+# ---- 2. Filter low alignment blocks ----
+paf_f <- paf %>%
+  filter(alen >= 1000, mapq >= 1)
+
+# ---- 3. Orient reverse-strand alignments for correct diagonal direction ----
+paf_plot <- paf_f %>%
+  mutate(
+    tstart_plot = if_else(strand == "-", tend, tstart),
+    tend_plot   = if_else(strand == "-", tstart, tend)
+  )
+
+# ---- 4. Simple whole-genome dotplot ----
+ggplot(paf_plot) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  labs(x = "Query (bp)", y = "Target (bp)",
+       title = "minimap2 whole-genome alignment",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+
+## 5. specific scaffold
+for(tscaf in paste0("scaffold_", 1:51)){
+    
+  ggplot(subset(paf_plot, qname == "scaffold_25" & tname == tscaf)) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  labs(x ="Haplotype 1, scaffold 25 (bp)", y = paste0("Primary ", tscaf, " (bp)"),
+       title = "minimap2 whole-genome alignment",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+  
+  ggsave(paste0("../../results/by-date/", today, "/dotplot_hap1_scaffold_25_vs_primary_scaffold_", tscaf, ".pdf"), width = 6, height = 6)
+}
+
+```
+
+## haplotype 1 and haplotype 2
+
+check if myb cluster also present on haplotype 2
+
+```{r}
+paf_cols <- c("qname", "qlen", "qstart", "qend", "strand",
+              "tname", "tlen", "tstart", "tend",
+              "nmatch", "alen", "mapq")
+
+paf <- read_tsv("../../resources/dotplots/hap2_vs_hap1.paf", col_names = FALSE, col_types = cols(.default = "c"))
+paf <- paf[, 1:12]                      # keep only the 12 mandatory columns
+colnames(paf) <- paf_cols
+
+paf <- paf %>%
+  mutate(across(c(qlen, qstart, qend, tlen, tstart, tend, nmatch, alen, mapq), as.numeric),
+         pident = nmatch / alen)        # approximate % identity per alignment block
+
+# ---- 2. Filter low alignment blocks ----
+paf_f <- paf %>%
+  filter(alen >= 1000, mapq >= 1)
+
+# ---- 3. Orient reverse-strand alignments for correct diagonal direction ----
+paf_plot <- paf_f %>%
+  mutate(
+    tstart_plot = if_else(strand == "-", tend, tstart),
+    tend_plot   = if_else(strand == "-", tstart, tend)
+  )
+
+# ---- 4. Simple whole-genome dotplot ----
+ggplot(subset(paf_plot, tname == "scaffold_25" & qname == "scaffold_2")) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  geom_hline(yintercept = 10964369, lty = 1, color = "pink") +
+  geom_hline(yintercept = 12046688, lty = 1, color = "pink") +
+  annotate("point", x = (258876087+258880517)/2, y = (10964369+12046688)/2, color = "grey", size = 0.5, shape = 17) +
+  labs(x = "White (i.e. Haplotype 2), scaffold 2 (bp)", y = "Pink (i.e. Haplotype 1), scaffold 25 (bp)",
+       title = "minimap2 white vs pink alignment\nMYB cluster delinated with pink lines",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+
+save_fig(last_plot(), "dotplot_hap2_scaffold2_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
+
+
+```
+## haplotype 1 vs haplotype 1
+
+Given presence/absence variant of MYB cluster, maybe some scaffolds are not correctly incorporated into the largest 18 scaffolds
+
+```{r}
+paf_cols <- c("qname", "qlen", "qstart", "qend", "strand",
+              "tname", "tlen", "tstart", "tend",
+              "nmatch", "alen", "mapq")
+
+paf <- read_tsv("../../resources/dotplots/hap1_vs_hap1.paf", col_names = FALSE, col_types = cols(.default = "c"))
+paf <- paf[, 1:12]                      # keep only the 12 mandatory columns
+colnames(paf) <- paf_cols
+
+paf <- paf %>%
+  mutate(across(c(qlen, qstart, qend, tlen, tstart, tend, nmatch, alen, mapq), as.numeric),
+         pident = nmatch / alen)        # approximate % identity per alignment block
+
+# ---- 2. Filter low alignment blocks ----
+paf_f <- paf %>%
+  filter(alen >= 1000, mapq >= 1)
+
+# ---- 3. Orient reverse-strand alignments for correct diagonal direction ----
+paf_plot <- paf_f %>%
+  mutate(
+    tstart_plot = if_else(strand == "-", tend, tstart),
+    tend_plot   = if_else(strand == "-", tstart, tend)
+  )
+
+# ---- 4. Simple whole-genome dotplot ----
+ggplot(subset(paf_plot, tname == "scaffold_25" & tname != qname)) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  geom_hline(yintercept = 10964369) +
+  geom_hline(yintercept = 12046688) +
+  labs(x = "Query sequence (bp)", y = "Pink (i.e. Haplotype 1), scaffold 25 (bp)",
+       title = "minimap2 whole-genome alignment of Pink vs Pink\nMyb cluster delinated with lines",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+
+save_fig(last_plot(), "dotplot_hap2_scaffold2_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
+```
+
+## haplotype 1 and 2
+
+Code and alignment from yaniv
+
+```{r}
+x <- read_tsv("../../resources/dotplots/hap1_vs_hap2.1to1.coords", col_names = c("S1","E1" ,"S2","E2","LEN_1","LEN_2","PCT_IDY","LEN_R","LEN_Q","COV_R","COV_Q","REF_TAG","QUERY_TAG"))
+
+make_plot <- function(scaffold){
+  queery <- x|>
+    filter(REF_TAG == scaffold) |>
+    group_by(QUERY_TAG) |>
+    summarise(tot = sum(LEN_2))|>
+    mutate(prop = tot / sum(tot))|>
+    filter(prop > 0.02)|>
+    pull(QUERY_TAG)
+  ggplot(x|> filter(REF_TAG==scaffold,QUERY_TAG %in% queery),
+         aes(x = S1, xend = E1, y = S2, yend = E2 , color = QUERY_TAG))+
+    geom_segment(linewidth = 2)+
+    geom_vline(xintercept = 57821464) + 
+    geom_vline(xintercept = 57828110) + 
+    theme_minimal()+
+    theme(axis.line = element_line(color = "black"))+
+    ggtitle(scaffold)
+}
+
+make_plot("scaffold_1")
+ggsave(paste0("../../results/by-date/", today, "/dotplot_scaffold1_g8317.pdf"))
+
+scaffolds <- paste0("scaffold_", 1:36)
+
+pdf(
+  paste0("../../results/by-date/", today, "/hap1_vs_hap2_scaffolds_1_to_18.pdf"),
+  width = 10,
+  height = 7
+)
+
+purrr::walk(scaffolds, \(scaffold) {
+  print(make_plot(scaffold))
+})
+
+dev.off()
+```
+
+## Phlox drummondii
+
+```{r}
+
+paf_cols <- c("qname", "qlen", "qstart", "qend", "strand",
+              "tname", "tlen", "tstart", "tend",
+              "nmatch", "alen", "mapq")
+
+paf <- read_tsv("../results/braker/Phlox_drummondii_vs_hap1.paf", col_names = FALSE, col_types = cols(.default = "c"))
+
+paf <- paf[, 1:12]                      # keep only the 12 mandatory columns
+colnames(paf) <- paf_cols
+
+paf <- paf %>%
+  mutate(across(c(qlen, qstart, qend, tlen, tstart, tend, nmatch, alen, mapq), as.numeric),
+         pident = nmatch / alen)        # approximate % identity per alignment block
+
+# ---- 2. Filter low alignment blocks ----
+paf_f <- paf %>%
+  filter(alen >= 1000, mapq >= 1)
+
+# ---- 3. Orient reverse-strand alignments for correct diagonal direction ----
+paf_plot <- paf_f %>%
+  mutate(
+    tstart_plot = if_else(strand == "-", tend, tstart),
+    tend_plot   = if_else(strand == "-", tstart, tend)
+  )
+
+# ---- 4. Simple whole-genome dotplot ----
+ggplot(subset(paf_plot, tname == "scaffold_25")) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  geom_hline(yintercept = 10964369, color = "pink", lty = 2) +
+  geom_hline(yintercept = 12046688, color = "pink", lty = 2) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  labs(x = "Query sequence (bp)", y = "Pink (i.e. Haplotype 1), scaffold 25 (bp)",
+       title = "minimap2 whole-genome alignment of Pink Leptosiphon parviflorus vs Phlox drummondii\nMyb cluster delinated with lines",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+
+save_fig(last_plot(), "dotplot_Phlox_drummondi_vs_hap1_scaffold_25", width_mm = 140, height_mm = 140)
+
+```
+
+# myb orthogroup gene tree
+
+```{r}
+# Read the tree
+getwd()
+#my_tree <- read.tree("../OG0001281_with_g166640.tree")
+myb_tree <- read.tree("../OG0000820.nwk")
+
+# Basic plot
+plot(myb_tree, 
+     type = "phylogram")
+
+myb_tree$tip.label
+
+rooted_tree <- root(myb_tree, outgroup = myb_tree$tip.label[grepl("^AT", myb_tree$tip.label)], resolve.root = TRUE)
+
+rooted_tree$tip.label
+
+plot(rooted_tree, 
+     type = "phylogram")
+
+# now make it nice
+rooted_tree$tip.label <- gsub("hap1.|hap2.", "Leptosiphon parviflorus ", rooted_tree$tip.label)
+rooted_tree$tip.label <- gsub("linanthus.", "Linanthus parryae ", rooted_tree$tip.label)
+
+tip_colors <- c("AT1G56650.1" = "darkgreen", 
+                "AT1G66370.1" = "darkgreen", 
+                "AT1G66380.1" = "darkgreen", 
+                "AT1G66390.1" = "darkgreen", 
+                "Linanthus parryae g299.t1" = "blue",
+                "Linanthus parryae g316.t1" = "blue",
+                "Linanthus parryae g19190.t1" = "blue",
+                "Leptosiphon parviflorus g166507.t1" = "pink",
+                "Leptosiphon parviflorus g166636.t1" = "pink",
+                "Leptosiphon parviflorus g166640.t1" = "pink",
+                "Leptosiphon parviflorus g166644.t1" = "pink",
+                "Leptosiphon parviflorus g166813.t1" = "pink",
+                "Leptosiphon parviflorus g244008.t1" = "pink",
+                "Leptosiphon parviflorus g267683.t1" = "pink",
+                "Leptosiphon parviflorus g144773.t1" = "grey",
+                "Leptosiphon parviflorus g144806.t1" = "grey",
+                "Leptosiphon parviflorus g145035.t1" = "grey",
+                "Leptosiphon parviflorus g57545.t1" = "grey")
+
+# 2. Plot the tree using the mapped colors
+pdf(paste0("../../results/by-date/", today, "/myb_tree.pdf"), width = 8, height = 5)
+plotTree(rooted_tree, tip.color = tip_colors[rooted_tree$tip.label], fsize = 1.2, lwd = 2)
+tiplabels(pch = 15, col = tip_colors[rooted_tree$tip.label], cex = 1.5)
+dev.off()
+
+```
+
+# mapping bias
+
+```{r}
+idxstats <- list.files(path = "../results/vg/hap1_vs_hap2", pattern = "idxstats.txt", recursive = T, full.names = T)
+
+# Read and bind them while keeping the file names
+idxstats <- idxstats %>% 
+  set_names() %>% 
+    map_dfr(fread, .id = "source_file")
+
+# calculate 
+idxstats <- idxstats %>%
+  group_by(source_file) %>%
+  reframe(mapped = sum(V3),
+            unmapped = sum(V4)) %>%
+  summarize(sample = 1:8,
+            group = sample %% 2,
+            pct_mapped = mapped/(mapped+unmapped))
+```
+
+# genome scans: pi, fst, tajima's D
+
+```{r}
+div_scans <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "interval_diversity", recursive = T, full.names = T)
+
+# Read and bind them while keeping the file names
+div_scans <- div_scans %>% 
+  set_names() %>% 
+  map_dfr(~fread(.x, col.names = c("chrom","start","end","total.masked","total.missing","total.empty","total.numeric","total.invariant","total.passed","missing","numeric","passed","theta_pi","theta_watterson","tajimas_d")), .id = "source_file")
+
+# separate out sample and site class
+div_scans$sample <- gsub("../results/vg/hap2_vs_hap1/|/diversity.*", "", div_scans$source_file)
+
+div_scans$site_class <- gsub("../results/vg/hap2_vs_hap1/.*/diversity/|/grenedalf_results_interval.*", "", div_scans$source_file)
+
+head(div_scans)
+
+table(div_scans$site_class, div_scans$sample)
+
+### rename samples
+sample_lookup <- c(
+  "1" = "1P", "2" = "1W",
+  "3" = "2P", "4" = "2W",
+  "5" = "3P", "6" = "3W",
+  "7" = "4P", "8" = "4W"
+)
+
+div_scans <- div_scans %>%
+  mutate(sample = recode(sample, !!!sample_lookup))
+
+### include fst
+fst_scans <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "interval_fst", recursive = T, full.names = T)
+
+# Read and bind them while keeping the file names
+fst_scans <- fst_scans %>% 
+  set_names() %>% 
+  map_dfr(~fread(.x, col.names = c("chrom","start","end","total.masked","total.missing","total.empty","total.numeric","total.invariant","total.passed","1:2.missing","1:2.numeric","1:2.passed","1:2.fst","1:3.missing","1:3.numeric","1:3.passed","1:3.fst","1:4.missing","1:4.numeric","1:4.passed","1:4.fst","1:5.missing","1:5.numeric","1:5.passed","1:5.fst","1:6.missing","1:6.numeric","1:6.passed","1:6.fst","1:7.missing","1:7.numeric","1:7.passed","1:7.fst","1:8.missing","1:8.numeric","1:8.passed","1:8.fst","2:3.missing","2:3.numeric","2:3.passed","2:3.fst","2:4.missing","2:4.numeric","2:4.passed","2:4.fst","2:5.missing","2:5.numeric","2:5.passed","2:5.fst","2:6.missing","2:6.numeric","2:6.passed","2:6.fst","2:7.missing","2:7.numeric","2:7.passed","2:7.fst","2:8.missing","2:8.numeric","2:8.passed","2:8.fst","3:4.missing","3:4.numeric","3:4.passed","3:4.fst","3:5.missing","3:5.numeric","3:5.passed","3:5.fst","3:6.missing","3:6.numeric","3:6.passed","3:6.fst","3:7.missing","3:7.numeric","3:7.passed","3:7.fst","3:8.missing","3:8.numeric","3:8.passed","3:8.fst","4:5.missing","4:5.numeric","4:5.passed","4:5.fst","4:6.missing","4:6.numeric","4:6.passed","4:6.fst","4:7.missing","4:7.numeric","4:7.passed","4:7.fst","4:8.missing","4:8.numeric","4:8.passed","4:8.fst","5:6.missing","5:6.numeric","5:6.passed","5:6.fst","5:7.missing","5:7.numeric","5:7.passed","5:7.fst","5:8.missing","5:8.numeric","5:8.passed","5:8.fst","6:7.missing","6:7.numeric","6:7.passed","6:7.fst","6:8.missing","6:8.numeric","6:8.passed","6:8.fst","7:8.missing","7:8.numeric","7:8.passed","7:8.fst")), .id = "source_file")
+
+fst_scans$site_class <- gsub(".*fst/|/grenedalf.*", "", fst_scans$source_file)
+
+div_scans <- div_scans %>% 
+  left_join(fst_scans, by = c("chrom", "start", "end", "site_class"))
+
+#### plot total diversity ####
+#cds_scans <- subset(div_scans, site_class == "cds")
+
+# 1. Split the data frame into a list of data frames by your variable
+data_list <- split(div_scans, list(div_scans$chrom, div_scans$sample, div_scans$site_class), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/nucleotide_diversity_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+p <- ggplot(sub_data,  aes(x = (start + end)/2, y = theta_pi)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE) +
+  labs(x = "Window midpoint (bp)", 
+       y = "Nucleotide diversity", 
+       title = paste0(unique(sub_data$chrom), ", Sample: ", unique(sub_data$sample), ", Sites: ", unique(sub_data$site_class)))
+  
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+#### plot tajima's D ####
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/tajimas_d_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+p <- ggplot(sub_data,  aes(x = (start + end)/2, y = tajimas_d)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE) +
+  labs(x = "Window midpoint (bp)", 
+       y = "Tajima's D", 
+       title = paste0(unique(sub_data$chrom), 
+                      ", Sample: ", 
+                      unique(sub_data$sample),
+                      ", Sites: ", 
+                      unique(sub_data$site_class))
+  )
+
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+#### plot piN/piS ####
+div_wide <- dcast(div_scans, chrom + start + end + sample ~ site_class, value.var = "theta_pi")
+
+div_wide$piNpiS <- div_wide$zero/div_wide$four
+
+div_wide$piNpiS[is.infinite(div_wide$piNpiS)] <- NA
+
+data_list <- split(div_wide, list(div_wide$chrom, div_wide$sample), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/piN_piS_scans.pdf"), width = 8, height = 6, device = cairo_pdf)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+  p <- ggplot(sub_data,  aes(x = (start + end)/2, y = piNpiS)) +
+    geom_point(shape = 16) +
+    geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+    labs(x = "Window midpoint (bp)", 
+         y = "\u03c0N/\u03c0S", 
+         title = paste0(unique(sub_data$chrom), 
+                        ", Sample: ", 
+                        unique(sub_data$sample)))
+  
+  if(unique(sub_data$chrom) == "hap1_scaffold_25"){
+    p <- p +  
+      geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+      geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5)
+  }
+  
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+### plot fst
+fst_long <- fst_scans %>%
+  pivot_longer(
+    cols = matches("^\\d+:\\d+\\."),
+    names_to = c("pair", ".value"),
+    names_pattern = "^(\\d+:\\d+)\\.(.*)$"
+  ) %>%
+  separate(pair, into = c("idx1", "idx2"), sep = ":", remove = FALSE) %>%
+  mutate(
+    sample1 = sample_lookup[idx1],
+    sample2 = sample_lookup[idx2],
+    pair = paste0(sample1, ":", sample2)
+  ) %>%
+  select(-idx1, -idx2)
+
+fst_long$site_class <- gsub(".*fst/|/grenedalf.*", "", fst_long$source_file)
+
+data_list <- split(fst_long, list(fst_long$chrom, fst_long$pair, fst_long$site_class), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/fst_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+  p <- ggplot(sub_data,  aes(x = (start + end)/2, y = fst)) +
+    geom_point(shape = 16) +
+    geom_smooth(method = "loess", span = 0.2, se = FALSE) +
+    labs(x = "Window midpoint (bp)", 
+         y = "Fst (unbiased Hudson estimator)", 
+         title = paste0(unique(sub_data$chrom), 
+                        ", Pair: ", 
+                        unique(sub_data$pair),
+                        ", Sites:",
+                        (sub_data$site_class))
+         )
+  
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+#### plot only MYB cluster diversity ####
+hap1_scaffold_25_div <- div_scans %>%
+  filter(chrom == "hap1_scaffold_25",
+         site_class == "four",
+         end %% 50e3 == 0)
+
+# 1. Split the data frame into a list of data frames by your variable
+data_list <- split(hap1_scaffold_25_div, list(hap1_scaffold_25_div$sample), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/hap1_scaffold_25_diversity_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+  
+p1 <- ggplot(sub_data,  aes(x = (start + end)/2, y = tajimas_d)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+  labs(x = "Window midpoint (bp)", 
+       y = "Tajima's D", 
+       title = paste0(unique(sub_data$chrom), 
+                      ", Sample: ", 
+                      unique(sub_data$sample),
+                      ", Sites: ", 
+                      unique(sub_data$site_class))
+  )
+
+  print(p1)
+  
+  p2 <- ggplot(sub_data,  aes(x = (start + end)/2, y = theta_pi)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+  labs(x = "Window midpoint (bp)", 
+       y = "Nucleotide diversity", 
+       title = paste0(unique(sub_data$chrom), 
+                      ", Sample: ", 
+                      unique(sub_data$sample),
+                      ", Sites: ", 
+                      unique(sub_data$site_class))
+  )
+
+  print(p2)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+#### plot only myb cluster fst ####
+hap1_scaffold_25_fst <- fst_long %>%
+  filter(chrom == "hap1_scaffold_25",
+         site_class == "four")
+
+data_list <- split(hap1_scaffold_25_fst, list(hap1_scaffold_25_fst$chrom, hap1_scaffold_25_fst$pair, hap1_scaffold_25_fst$site_class), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/hap1_scaffold_25_fst_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+  p <- ggplot(sub_data,  aes(x = (start + end)/2, y = fst)) +
+    geom_point(shape = 16) +
+    geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+    labs(x = "Window midpoint (bp)", 
+         y = "Fst (unbiased Hudson estimator)", 
+         title = paste0(unique(sub_data$chrom), 
+                        ", Pair: ", 
+                        unique(sub_data$pair),
+                        ", Sites:",
+                        (sub_data$site_class))
+         )
+  
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+#### plot only MYB cluster piN/piS ####
+ggplot(div_wide %>% filter(chrom == "hap1_scaffold_25", sample == "1W", end %% 50e3 == 0),  aes(x = (start + end)/2, y = piNpiS)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+  labs(x = "Window midpoint (bp)", 
+       y = "\u03c04/\u03c00")
+
+save_fig(last_plot(), "hap1_scaffold_25_piNpiS_scans_1W", width_mm = 140, height_mm = 100)
+
+#### plot statistics in all white pools vs all pink pools ####
+ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end > 10e6, end < 13e6),  aes(x = (start + end)/2, y = theta_pi)) +
+  facet_wrap(~sample, nrow= 4, ncol = 2) +
+    geom_point(shape = 16) +
+    geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+    labs(x = "Window midpoint (bp)", 
+         y = "\u03c04") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
+
+save_fig(last_plot(), "hap1_scaffold_25_theta_pi_scans", width_mm = 89, height_mm = 105)
+
+ggplot(div_scans %>% filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end >= 9e6, end <= 14e6),  aes(x = (start + end)/2, y = tajimas_d)) +
+  facet_wrap(~sample, nrow= 4, ncol = 2) +
+    geom_point(shape = 16) +
+    geom_smooth(method = "loess", span = 0.2, se = FALSE, color = "grey") +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink", lwd = 1.5) +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink", lwd = 1.5) +
+    labs(x = "Window midpoint (bp)", 
+         y = "Tajima's D") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1))
+
+save_fig(last_plot(), "hap1_scaffold_25_tajimas_d_scans", width_mm = 89, height_mm = 105)
+```
+
+### PBS (population branch statistic)
+
+```{r pbs}
+
+# calculate divergence times
+T_scans <- fst_scans |>
+    mutate(across(ends_with(".fst"), ~ -log(1 - .x)))
+  
+triplets <- combn(1:8, 3, simplify = FALSE)
+
+pbs_results <- fst_scans |> select(chrom, start, end)
+
+for(triplet in triplets){
+  print(triplet)
+  triplet <- as.character(unlist(triplet))
+  
+  A <- triplet[1]
+  B <- triplet[2]
+  C <- triplet[3]
+  
+  fst_abc <- T_scans |>
+    select(ends_with(".fst")) |>
+    select(starts_with(paste0(A, ":", B)), starts_with(paste0(A, ":", C)), starts_with(paste0(B, ":", C)))
+  
+  fst_abc$pbs_A_B_C <- (fst_abc[,1] + fst_abc[,2] - fst_abc[,3])/2
+  fst_abc$pbs_B_A_C <- (fst_abc[,1] + fst_abc[,3] - fst_abc[,2])/2
+  fst_abc$pbs_C_A_B <- (fst_abc[,2] + fst_abc[,3] - fst_abc[,1])/2
+  
+  pbs_result <- fst_abc |>
+    rename(!!paste0("pbs_", A, "_", B, "_", C) := !!"pbs_A_B_C",
+           !!paste0("pbs_", B, "_", A, "_", C) := !!"pbs_B_A_C",
+           !!paste0("pbs_", C, "_", A, "_", B) := !!"pbs_C_A_B") 
+  
+  pbs_results <- cbind(pbs_results, pbs_result |> select(starts_with("pbs")))
+  
+}
+
+dir.create(paste0("../../results/by-date/", today))
+fwrite(pbs_results, paste0("../../results/by-date/", today, "/pbs.tsv"))
+
+```
+
+### PBS plot by chromosome
+
+```{r}
+
+pbs_long <- pbs_results |> pivot_longer(starts_with("pbs"), values_to = "PBS", names_to = "triplet")
+
+rm(pbs_results); gc()
+
+data_list <- split(pbs_long, list(pbs_long$chrom, pbs_long$triplet), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/pbs_scans.pdf"), width = 8, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+p <- ggplot(sub_data,  aes(x = (start + end)/2, y = PBS)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", span = 0.2, se = FALSE) +
+  labs(x = "Window midpoint (bp)", 
+       y = "PBS", 
+       title = paste0(unique(sub_data$chrom), 
+                      ", Triplet: ", 
+                      unique(sub_data$triplet))
+  )
+
+  print(p)
+})
+
+# 4. Close the PDF device
+dev.off()
+
+```
+
+# differentiation matrix
+
+```{r}
+dxy4 <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_pi-between.csv")
+
+pi4 <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "grenedalf_results_genome_diversity.csv", recursive = T, full.names = T)
+
+pi4 <- pi4 %>% 
+  set_names() %>% 
+  map_dfr(~fread(.x, col.names = c("chrom","start","end","total.masked","total.missing","total.empty","total.numeric","total.invariant","total.passed","missing","numeric","passed","theta_pi","theta_watterson","tajimas_d")), .id = "source_file")
+
+pi4$sample_id <- gsub("/", "", str_extract(pi4$source_file, "/[1-8]/"))
+
+pi4$site_class <- gsub("diversity/|/grenedalf", "", str_extract(pi4$source_file, "diversity/.*/grenedalf"))
+
+pi4 <- pi4 %>% filter(site_class == "four")
+
+# reformat grenedalf table into matrix
+pi_long <- dxy4 %>%
+  select(matches("^\\d+:\\d+\\.pi-between$")) %>%
+  pivot_longer(everything(), names_to = "pair", values_to = "pi") %>%
+  mutate(pair = sub("\\.pi-between$", "", pair)) %>%
+  separate(pair, into = c("i", "j"), sep = ":", convert = TRUE)
+
+n <- max(pi_long$i, pi_long$j)
+
+pi_mat <- matrix(NA_real_, n, n, dimnames = list(1:n, 1:n))
+pi_mat[cbind(pi_long$i, pi_long$j)] <- pi_long$pi
+pi_mat[cbind(pi_long$j, pi_long$i)] <- pi_long$pi
+
+diag(pi_mat) <- pi4$theta_pi
+
+rownames(pi_mat) = c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+
+colnames(pi_mat) = c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+
+# diversity heatmap
+# dxy4/pi-between off diagonal
+# pi4 on diagonal
+pi_df <- pi_mat %>%
+  as.data.frame() %>%
+  rownames_to_column("row") %>%
+  pivot_longer(-row, names_to = "col", values_to = "pi") %>%
+  mutate(
+    row   = factor(row, levels = rownames(pi_mat)),
+    col   = factor(col, levels = colnames(pi_mat)),
+    label = round(pi, 4)
+  ) %>%
+  filter(as.integer(row) >= as.integer(col))
+
+ggplot(pi_df, aes(x = col, y = row, fill = pi)) +
+  geom_tile(color = "white", linewidth = 0.5) +
+  geom_text(aes(label = label), size = 3.2) +
+  scale_fill_scico(palette = "lajolla", name = "\u03c04", direction = -1, begin = 0.25) +
+  scale_y_discrete(limits = rev(levels(pi_df$row))) +
+  coord_fixed() +
+  theme(
+    axis.title = element_blank(),
+    panel.grid = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+save_fig(last_plot(), "pi4_dxy4_heatmap", width_mm = 140, height_mm = 140)
+
+# fst matrix
+fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
+
+fst_mat$fst = c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+colnames(fst_mat) = c("fst", "1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+
+fst_df <- fst_mat %>% 
+  pivot_longer(-fst, names_to = "col", values_to = "Fst") %>%
+  mutate(
+    row   = factor(fst, levels = fst_mat$fst),
+    col   = factor(col, levels = colnames(fst_mat)),
+    label = round(Fst, 3)
+  ) %>%
+  filter(as.integer(row) >= as.integer(col))
+
+ggplot(fst_df, aes(x = col, y = row, fill = Fst)) +
+  geom_tile(color = "white", linewidth = 0.5) +
+  geom_text(aes(label = label), size = 3.2) +
+  scale_fill_scico(palette = "davos", name = "Fst") +
+  scale_y_discrete(limits = rev(levels(pi_df$row))) +
+  coord_fixed() +
+  theme(
+    axis.title = element_blank(),
+    panel.grid = element_blank(),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+save_fig(last_plot(), "fst_heatmap", width_mm = 140, height_mm = 140)
+```
+
+# estimation of haplotype mixtures 
+
+```{r}
+
+freqk_calls <- list.files(path = "/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/freqk/hap2_vs_hap1", pattern = "calls.txt", full.names = T)
+
+#freqk_index <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/freqk/hap2_vs_hap1/ref_index.txt")
+
+freqk_calls <- read_delim(freqk_calls, id = "file_path", delim = "|", col_names = c("x1", "x2"))
+
+#freqk_calls <- freqk_calls %>% filter(!is.na(x1), !is.na(x2))
+
+freqk_calls$sample <- gsub("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/freqk/hap2_vs_hap1/|_calls.txt", "", freqk_calls$file_path)
+
+freqk_calls <- freqk_calls %>%
+  group_by(sample) %>%
+  mutate(row_id = row_number()) %>%
+  select(x1, x2, sample, row_id)
+
+fixed_diff <- freqk_calls %>% 
+  mutate(sample = as.numeric(sample)) %>%
+  filter(sample %% 2 == 0, x2 >= 1 - 1/50) %>%
+  ungroup() %>%
+  count(row_id) %>%
+  filter(n == 4)
+
+freqk_pink <- freqk_calls %>%
+  mutate(sample = as.numeric(sample)) %>%
+  filter(sample %% 2 == 1, row_id %in% fixed_diff$row_id, x2 <= 0.5, x2 > 0)
+
+freqk_pink %>%
+  group_by(sample) %>%
+  summarize(q = median(x2, na.rm = T))
+
+ggplot(freqk_pink, aes(x = x2)) +
+  facet_grid(~sample) +
+  geom_density() +
+  geom_vline(xintercept = 0.45)
+
+# 2. Compute the kernel density estimation
+density_estimate <- density(freqk_pink %>% filter(sample == 5) %>% pull(x2))
+
+# 3. Find the x-value (the mode) where y is maximized
+continuous_mode <- density_estimate$x[which.max(density_estimate$y)]
+
+print(continuous_mode)
+```
+
+# freqk allele frequencies vs grenedalf allele frequencies
+
+```{r freqk_vs_grenedalf}
+# Two independent estimates of the same quantity: freqk counts allele-
+# specific k-mers directly in the reads (alignment-free, one call per pool
+# per site), while grenedalf pileups the vg-surjected BAM (mapping-based).
+# This is the sanity check for the freqk frequency distribution: if the
+# k-mer estimates are sound, the two agree site by site.
+#
+# The join is a one-off streaming pass over the genome-wide grenedalf CSV
+# (tens of GB per pool, written with --write-invariants), so it is cached
+# as a small TSV; delete the cache to rebuild. Built by
+# scripts/freqk_vs_grenedalf.sh, which keeps only sites where the two
+# callers describe the same allele pair. grenedalf labels the observed bases
+# itself (its input is a sequence dictionary, not the genome), so where the
+# VCF ALT is the majority base the pair arrives swapped; the join flips the
+# frequency then and records gren_swapped. Sites whose bases are a third
+# allele or N are dropped and counted per freqk-AF bin in the
+# .ascertainment.tsv sidecar.
+fk_pool       <- "1"   # pool id; matches the per-pool freqk/grenedalf files
+fk_gren_path  <- paste0("../results/freqk/hap2_vs_hap1/", fk_pool,
+                        "_freqk_vs_grenedalf.tsv")
+if (!file.exists(fk_gren_path)) {
+  # repo script (not workflow/scripts): ../../scripts from workflow/notebooks
+  system2("bash", c("../../scripts/freqk_vs_grenedalf.sh", "..", fk_pool,
+                    fk_gren_path))
+}
+
+fk_gren <- fread(fk_gren_path) %>%
+  # match the polymorphism threshold used everywhere else (mk, LDx SNP lists)
+  filter(gren_depth >= 10, !is.na(freqk_af)) %>%
+  mutate(freqk_af = as.numeric(freqk_af), gren_af = as.numeric(gren_af)) %>%
+  mutate(diff     = freqk_af - gren_af,
+         mean_af  = (freqk_af + gren_af) / 2,
+         depth_bin = cut(gren_depth, c(10, 20, 40, 80, Inf),
+                         right = FALSE))
+
+stopifnot("no freqk/grenedalf overlap to plot" = nrow(fk_gren) > 0)
+
+## ascertainment: grenedalf labels the two observed bases itself, so sites
+## whose bases are a third allele (or N) cannot be compared at all. The join
+## writes how many freqk sites that drops, per freqk-AF bin; without this the
+## scatter looks like freqk invents high frequencies.
+fk_asc_path <- sub("\\.tsv$", ".ascertainment.tsv", fk_gren_path)
+if (file.exists(fk_asc_path)) {
+  fk_asc <- fread(fk_asc_path)
+  fk_asc[, pct_unmatched := round(100 * unmatched / (matched + unmatched), 2)]
+  print(fk_asc)
+}
+
+## concordance summary
+fk_gren_stats <- fk_gren %>%
+  summarize(
+    n          = n(),
+    pearson    = cor(freqk_af, gren_af),
+    spearman   = cor(freqk_af, gren_af, method = "spearman"),
+    mean_freqk = mean(freqk_af),
+    mean_gren  = mean(gren_af),
+    frac_05    = mean(abs(diff) < 0.05),
+    frac_10    = mean(abs(diff) < 0.10),
+    frac_20    = mean(abs(diff) < 0.20),
+    frac_swapped = mean(gren_swapped == 1)
+  )
+
+print(fk_gren_stats)
+
+fk_gren %>%
+  group_by(af_bin = cut(mean_af, seq(0, 1, 0.2), include.lowest = TRUE)) %>%
+  summarize(n = n(), frac_10 = mean(abs(diff) < 0.10),
+            median_abs_diff = median(abs(diff)), .groups = "drop") %>%
+  print()
+
+fk_gren %>%
+  group_by(depth_bin) %>%
+  summarize(n = n(), frac_10 = mean(abs(diff) < 0.10),
+            median_abs_diff = median(abs(diff)), .groups = "drop") %>%
+  print()
+
+fk_today_dir <- paste0("../../results/by-date/", today)
+dir.create(fk_today_dir, recursive = TRUE, showWarnings = FALSE)
+
+## agreement scatter: grenedalf vs freqk
+fk_stats_lab <- with(fk_gren_stats,
+  paste0("r = ", signif(pearson, 3), "   n = ", format(n, big.mark = ","),
+         "\n", signif(100 * frac_10, 3), "% of sites within 0.10",
+         "\n", signif(100 * frac_swapped, 3),
+         "% of sites allele-swapped by grenedalf (freq flipped)"))
+
+g_fk_hex <- ggplot(fk_gren, aes(x = gren_af, y = freqk_af)) +
+  geom_bin2d(bins = 60) +
+  geom_abline(slope = 1, intercept = 0, colour = "pink", linewidth = 0.8) +
+  scale_fill_viridis_c(trans = "log10", name = "sites") +
+  coord_fixed(xlim = c(0, 1), ylim = c(0, 1)) +
+  labs(title = paste0("pool ", fk_pool, ": freqk vs grenedalf allele frequency"),
+       subtitle = fk_stats_lab,
+       x = "grenedalf ALT frequency (BAM pileup)",
+       y = "freqk ALT frequency (k-mers)") +
+  theme_minimal() +
+  theme(text = element_text(size = 16))
+
+print(g_fk_hex)
+ggsave(file.path(fk_today_dir, paste0(fk_pool, "_freqk_vs_grenedalf.pdf")),
+       g_fk_hex, device = cairo_pdf, width = 6.5, height = 6)
+ggsave(file.path(fk_today_dir, paste0(fk_pool, "_freqk_vs_grenedalf.png")),
+       g_fk_hex, width = 6.5, height = 6)
+
+## where they disagree: difference vs mean frequency
+g_fk_diff <- ggplot(fk_gren, aes(x = mean_af, y = diff)) +
+  geom_bin2d(bins = c(60, 60)) +
+  geom_hline(yintercept = 0, colour = "pink", linewidth = 0.8) +
+  geom_hline(yintercept = c(-0.10, 0.10), colour = "grey40",
+             linetype = "dashed", linewidth = 0.4) +
+  geom_smooth(method = "loess", formula = y ~ x, colour = "skyblue",
+              linewidth = 1.1, se = FALSE) +
+  scale_fill_viridis_c(trans = "log10", name = "sites") +
+  coord_cartesian(ylim = c(-1, 1)) +
+  labs(title = paste0("pool ", fk_pool, ": freqk minus grenedalf"),
+       subtitle = "dashed lines at ±0.10",
+       x = "mean ALT frequency of the two callers",
+       y = "freqk - grenedalf") +
+  theme_minimal() +
+  theme(text = element_text(size = 16))
+
+print(g_fk_diff)
+ggsave(file.path(fk_today_dir, paste0(fk_pool, "_freqk_vs_grenedalf_diff.pdf")),
+       g_fk_diff, device = cairo_pdf, width = 7, height = 6)
+ggsave(file.path(fk_today_dir, paste0(fk_pool, "_freqk_vs_grenedalf_diff.png")),
+       g_fk_diff, width = 7, height = 6)
+```
+
+# coverage from mpileup
+
+```{r}
+
+mpileup_files <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "\\.mpileup$", recursive = T, full.names = T)
+
+mpileup <- mpileup_files %>%
+  set_names() %>%
+  map_dfr(~fread(
+    #cmd = paste0("awk '(($2 < 13129007  && $2 > 9882050))' ", .x, " | cut -f 2,4 --delimiter='\t'"),
+    cmd = paste0("awk '(($2 < 12046688  && $2 > 10964369))' ", .x, " | cut -f 2,4 --delimiter='\t'"),
+    col.names = c("pos", "depth")), 
+    .id = "source_file")
+
+mpileup$sample_id <- gsub("/", "", str_extract(mpileup$source_file, "/[1-8]/"))
+
+total_depths <- mpileup %>%
+  group_by(sample_id) %>%
+  mutate(total_depth = sum(depth),
+            norm_depth = depth/total_depth)
+
+
+# Recode sample_id
+sample_map <- c(
+  "1" = "1P", "2" = "1W",
+  "3" = "2P", "4" = "2W",
+  "5" = "3P", "6" = "3W",
+  "7" = "4P", "8" = "4W"
+)
+
+total_depths <- total_depths %>%
+  mutate(sample_id = recode(sample_id, !!!sample_map))
+
+# Split into pair number + type (P/W), then pivot wider on norm_depth
+diff_df <- total_depths %>%
+  ungroup() %>%
+  mutate(
+    pair = substr(sample_id, 1, nchar(sample_id) - 1),  # e.g. "1", "2", "3", "4"
+    type = substr(sample_id, nchar(sample_id), nchar(sample_id))  # "P" or "W"
+  ) %>%
+  select(pos, pair, type, norm_depth) %>%
+  pivot_wider(names_from = type, values_from = norm_depth) %>%
+  mutate(norm_depth_diff = W - P)
+
+# compare coverage inside vs outside the k-mer mapping region
+mpileup %>%
+  group_by(sample_id) %>%
+  filter(pos > 10964369 & pos < 12046688) %>%
+  summarize(P_locus_depth = sum(depth)) %>%
+  left_join(total_depths, by = "sample_id") %>%
+  mutate(P_locus_lambda = P_locus_depth/total_depth)
+
+mpileup %>%
+  group_by(sample_id) %>%
+  filter(pos < 13129007 & pos > 12046688) %>%
+  summarize(downstream_locus_depth = sum(depth))  %>%
+  left_join(total_depths, by = "sample_id") %>%
+  mutate(downstream_locus_lambda = downstream_locus_depth/total_depth)
+
+mpileup %>%
+  group_by(sample_id) %>%
+  filter(pos < 10964369 & pos > 9882050) %>%
+  summarize(upstream_locus_depth = sum(depth))  %>%
+  left_join(total_depths, by = "sample_id") %>%
+  mutate(upstream_locus_lambda = upstream_locus_depth/total_depth)
+
+# coverage scan along the scaffold
+ggplot(diff_df %>% slice_sample(prop = 0.01), aes(x = pos, y = norm_depth_diff*1e6)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", color = "lightgrey", se = FALSE) +
+  geom_vline(xintercept = c(10964369, 12046688), color = "pink") +
+  facet_wrap(~pair, nrow = 1, ncol = 4) +
+  labs(x = "Position on hap1_scaffold_25 (bp)",
+       y = "\u0394 Standardized depth (W-P)",
+       title = "Coverage along hap1_scaffold_25") +
+    theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))
+
+save_fig(last_plot(), "mpileup_delta_coverage_scan", width_mm = 183, height_mm = 115)
+
+# coverage scan along the scaffold
+ggplot(mpileup %>% slice_sample(prop = 0.01), aes(x = pos, y = depth)) +
+  geom_point(shape = 16) +
+  geom_smooth(method = "loess", se = F, span = 0.2) +
+  #geom_vline(xintercept = c(10964369, 12046688)) +
+  geom_vline(xintercept = c(11818528, 11822704), lty = 2) +
+  facet_wrap(~sample_id, nrow = 2, ncol = 4) +
+  labs(x = "Position on hap1_scaffold_25 (bp)",
+       y = "Read depth",
+       title = "Coverage along hap1_scaffold_25")
+
+save_fig(last_plot(), "mpileup_coverage_scan", width_mm = 183, height_mm = 140)
+
+# depth distribution per sample
+ggplot(mpileup, aes(x = depth, fill = sample_id)) +
+  geom_histogram(bins = 50) +
+  facet_wrap(~sample_id, scales = "free_y") +
+  labs(x = "Read depth",
+       y = "Number of positions",
+       title = "Read depth distribution on hap1_scaffold_25") +
+  theme(legend.position = "none")
+
+save_fig(last_plot(), "mpileup_depth_histogram", width_mm = 183, height_mm = 140)
+```
+
+# k-mer histogram
+
+```{r}
+
+kmc_hist_hap1 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap1.33.hist", header=F)
+kmc_hist_hap2 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap2.33.hist", header=F)
+
+kmc_hist_hap1$ref <- "hap1"
+kmc_hist_hap2$ref <- "hap2"
+
+kmc_hist <- rbind(kmc_hist_hap1, kmc_hist_hap2)
+
+sum(kmc_hist$V2[1])/sum(kmc_hist$V2)
+
+sum(kmc_hist_hap2$V2[1])/sum(kmc_hist_hap2$V2)
+
+ggplot(kmc_hist, aes(x = V1, y = V2, color = ref)) +
+  geom_point(alpha = 0.4) +
+  geom_line(alpha = 0.4) +
+  scale_color_scico_d(palette = "acton", direction = -1, begin = 0.05, end = 0.95) +
+  scale_y_continuous(labels = scales::comma) + # Cleans up large scientific notation numbers
+  labs(
+    title = "Reference k-mer histogram (86% of 33-mers are unique)",
+    x = "K-mer count",
+    y = "Number of k-mers with count",
+    color = "Haplotype"
+  ) +
+  scale_y_log10() +
+  scale_x_log10() +
+  theme_minimal() +
+  theme(text = element_text(size = 16))
+
+save_fig(last_plot(), "reference_kmer_histogram", width_mm = 183, height_mm = 140)
+
+```
+
+# MSMC2
+
+```{r}
+
+mu <- 7e-9   # substitute species-appropriate value
+gen <- 1       # substitute species-appropriate value
+dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+
+boot_file <- "/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt"
+boot_dat <- if (file.exists(boot_file)) {
+  read.table(boot_file, col.names = c("b", "time_index", "left_time_boundary",
+                                      "right_time_boundary", "lambda"))
+} else {
+  data.frame(b = character(), time_index = integer(),
+             left_time_boundary = numeric(), right_time_boundary = numeric(),
+             lambda = numeric())
+}
+
+dat$t <- dat$left_time_boundary/mu*gen
+dat$Ne <- (1/dat$lambda)/(2*mu)
+
+boot_dat$t <- boot_dat$left_time_boundary/mu*gen
+boot_dat$Ne <- (1/boot_dat$lambda)/(2*mu)
+
+uncert <- boot_dat |>
+  group_by(time_index) |>
+  summarise(ubi_Ne = quantile(Ne, 0.975),
+            lbi_Ne = quantile(Ne, 0.025),
+            t = median(t))
+
+dat$b <- "xxx"
+
+plot_msmc2 <- ggplot(boot_dat, aes(x = t, y = Ne, group = b)) +
+  # geom_step keeps the discrete time-window step format characteristic of MSMC
+  geom_step(linewidth = 1, lty = 2, color = "grey", alpha = 0.4) + 
+  geom_step(data = dat, lty = 1) +
+  # geom_ribbon(aes(ymin = lbi_Ne, ymax = ubi_Ne),
+  #             alpha = 0.25, colour = NA) +
+  #geom_step(data = lbi_dat, lty = 2) +
+  # Logarithmic scale is standard for genetic timeline visualization
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(x = "Years ago", y = "Ne")
+
+ggsave(paste0("../../results/by-date/", today, "/msmc2.pdf"), height = fig_w_single, width = fig_w_single, units = "mm")
+
+save_plot <- function(plot_obj, plot_name, date, analysis, plot_base_dir, height, width){
+  
+  plot_full_name <- paste0(plot_base_dir, "by-date/", today, "/", plot_name)
+  
+  ggsave(paste0(plot_full_name, ".pdf"), height = height, width = width)
+  ggsave(paste0(plot_full_name, ".png"), height = height, width = width)
+  
+  symlink_pdf <- paste0(plot_base_dir, "by-analysis/", plot_name, ".pdf")
+  symlink_png <- paste0(plot_base_dir, "by-analysis/", plot_name, ".png")
+  
+  if( file.exists(symlink_pdf) ){
+    file.remove(symlink_pdf)
+  }
+  
+  if( file.exists(symlink_png) ){
+    file.remove(symlink_png)
+  }
+  
+  file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_pdf)
+  file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_png)
+}
+
+save_plot(plot_msmc2, "msmc2", today, "msmc2", "../../results/", 7, 7)
+
+```
+
+
+# Linanthus parryae
+```{r}
+# ---- 1. Read PAF ----
+paf_cols <- c("qname", "qlen", "qstart", "qend", "strand",
+              "tname", "tlen", "tstart", "tend",
+              "nmatch", "alen", "mapq")
+
+paf <- read_tsv("../results/braker/Linanthus_parryae_vs_hap1.paf", col_names = FALSE, col_types = cols(.default = "c"))
+paf <- paf[, 1:12]                      # keep only the 12 mandatory columns
+colnames(paf) <- paf_cols
+
+paf <- paf %>%
+  mutate(across(c(qlen, qstart, qend, tlen, tstart, tend, nmatch, alen, mapq), as.numeric),
+         pident = nmatch / alen)        # approximate % identity per alignment block
+
+# ---- 2. Filter low alignment blocks ----
+paf_f <- paf %>%
+  filter(alen >= 1000, mapq >= 1)
+
+# ---- 3. Orient reverse-strand alignments for correct diagonal direction ----
+paf_plot <- paf_f %>%
+  mutate(
+    tstart_plot = if_else(strand == "-", tend, tstart),
+    tend_plot   = if_else(strand == "-", tstart, tend)
+  )
+
+# ---- 4. Simple whole-genome dotplot ----
+ggplot(paf_plot %>% filter(tname == "scaffold_25")) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  labs(x = "Query (bp)", y = "Target (bp)",
+       title = "minimap2 whole-genome alignment",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+
+## 5. specific scaffold
+for(tscaf in paste0("scaffold_", 1:51)){
+    
+  ggplot(subset(paf_plot, tname == "scaffold_25")) +
+  geom_segment(aes(x = qstart, xend = qend,
+                    y = tstart_plot, yend = tend_plot,
+                    color = strand),
+               linewidth = 0.6) +
+  scale_color_manual(values = c("+" = "steelblue", "-" = "firebrick")) +
+  labs(x ="Haplotype 1, scaffold 25 (bp)",
+       title = "minimap2 whole-genome alignment",
+       color = "Strand") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank())
+  
+  ggsave(paste0("../../results/by-date/", today, "/dotplot_hap1_scaffold_25_vs_primary_scaffold_", tscaf, ".pdf"), width = 6, height = 6)
+}
+
+
+```
+
+# Whole genome PANTHER scans
+
+```{r}
+
+# haplotype 1
+panther_hap1 <- fread("../results/panther/hap1/full_table.txt", col.names = c("gene", "BLANK", "PANTHER.subfamily", "BLANK2", "full.evalue", "full.score", "full.bias", "best.domain.evalue", "best.domain.score", "best.domain.bias", "domain.number.exp", "domain.number.reg", "domain.number.clu", "domain.number.ov", "domain.number.env", "domain.number.dom", "domain.number.rep", "domain.number.inc", "domain.number.description"))
+
+# extract panther family
+panther_hap1$PANTHER.family <- gsub("\\..*", "", panther_hap1$PANTHER.subfamily)
+
+# check e-values for candidates
+# count number of MYBs
+panther_hap1_filt <- panther_hap1 %>%
+  dplyr::select(gene, PANTHER.family, PANTHER.subfamily, full.evalue) %>%
+  filter(PANTHER.subfamily == "PTHR10641.SF1408.pir") %>%
+  distinct() %>%
+  filter(full.evalue < 1e-50) %>%
+  arrange(gene)
+
+# write list of MYB genes in pink
+write.table(panther_hap1_filt, "../results/panther/hap1/mybs.txt", quote = F, row.names = F, sep = "\t")
+
+# MYB gens in white
+panther_hap2 <- fread("../results/panther/hap2/full_table.txt", col.names = c("gene", "BLANK", "PANTHER.subfamily", "BLANK2", "full.evalue", "full.score", "full.bias", "best.domain.evalue", "best.domain.score", "best.domain.bias", "domain.number.exp", "domain.number.reg", "domain.number.clu", "domain.number.ov", "domain.number.env", "domain.number.dom", "domain.number.rep", "domain.number.inc", "domain.number.description"))
+
+panther_hap2$PANTHER.family <- gsub("\\..*", "", panther_hap2$PANTHER.subfamily)
+
+panther_hap2_filt <- panther_hap2 %>%
+  dplyr::select(gene, PANTHER.family, PANTHER.subfamily, full.evalue) %>%
+  filter(PANTHER.subfamily == "PTHR10641.SF1408.pir") %>%
+  distinct() %>%
+  filter(full.evalue < 1e-50) %>%
+  arrange(gene)
+
+write.table(panther_hap2_filt, "../results/panther/hap2/mybs.txt", quote = F, row.names = F, sep = "\t")
+
+# write more general lists of all PANTHER matches per gene
+panther_hap1_evalueOnly <- panther_hap1 %>%
+  dplyr::select(gene, PANTHER.family, PANTHER.subfamily, full.evalue) %>%
+  arrange(gene)
+
+fwrite(panther_hap1_evalueOnly, paste0("../../results/by-date/", today, "/hap1_panther_annotations.txt.gz"))
+
+panther_hap2_evalueOnly <- panther_hap2 %>%
+  dplyr::select(gene, PANTHER.family, PANTHER.subfamily, full.evalue) %>%
+  arrange(gene)
+
+fwrite(panther_hap2_evalueOnly, paste0("../../results/by-date/", today, "/hap2_panther_annotations.txt.gz"))
+```
+
+
+# heatmap of rna-seq data: leaf vs tissue
+
+```{r}
+
+rna_seq <- fread("../../resources/rna_seq_alysha/featureCounts_and_salmon_RNAseq_salmon_kmer_31.csv")
+
+rna_seq <- rna_seq %>% 
+  pivot_longer(cols = starts_with("hap1"), names_to = "gene", values_to = "count") %>%
+  group_by(Tissue, Color) %>%
+  mutate(
+    replicate = dense_rank(`Novogene name`),# same rep # for every gene row of a given sample
+    sample = paste0(Tissue, Color, replicate))
+
+ggplot(rna_seq, aes(x = gene, y = sample, fill = log2(count+1))) +
+  geom_tile(color = "white") +
+  scale_fill_gradient(low = "white", high = "darkred") +
+  #facet_grid(Tissue~Color, scales = "free") +
+  labs(title = "Expression heatmap", x = "Gene", y = "Sample", fill = "log2(TPM+1)") +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) 
+ 
+save_fig(last_plot(), "expression_heatmap", width_mm = 140, height_mm = 115)
+ 
+
+```
+
+# Scan for SNPs in MYB cluster
+
+```{r}
+
+#mpileup_files <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "\\.mpileup$", recursive = T, full.names = T)
+snp_files <- list.files(path = "../results/vg/hap2_vs_hap1", pattern = "grenedalf_results_frequency_filtered.csv", recursive = T, full.names = T)
+
+# candidate region is:
+# hap1_scaffold_25:10964369..12046688
+# but also including region around the potential "breakpoints" of putative indel between pink/white: 
+# hap1_scaffold_25:10960000..12050000
+snp_list <- snp_files %>%
+  set_names() %>%
+  map_dfr(~fread(
+    #cmd = paste0("awk '(($2 < 13129007  && $2 > 9882050))' ", .x, " | cut -f 2,4 --delimiter='\t'"),
+    cmd = paste0("awk -F, '$1 == \"hap1_scaffold_25\" && $2 > 10960000 && $2 < 12050000 && $8 > 0.02 && $7 >= 10 && $6 > 1' ", .x),
+    col.names = c("CHROM", "POS", "REF", "ALT", "REF_CNT", "ALT_CNT", "DEPTH", "FREQ")), 
+    .id = "source_file")
+
+snp_list$sample <- gsub(".*hap2_vs_hap1/|/grenedalf.*", "",snp_list$source_file)
+
+sample_lookup <- c(
+  "1" = "1P", "2" = "1W",
+  "3" = "2P", "4" = "2W",
+  "5" = "3P", "6" = "3W",
+  "7" = "4P", "8" = "4W"
+)
+
+snp_list <- snp_list %>%
+  mutate(sample = recode(sample, !!!sample_lookup))
+
+zoom_regions <- tibble(
+  xmin  = c(11109909, 11818528, 11849856, 11881221, 10960000, 12046688),      
+  xmax = c(11111363, 11822704, 11853987, 11881776, 10964369, 12050000),
+  label = c("g166507", "g166636", "g166640", "g166644", "upstream", "downstream")
+  #thresh = rep(0.02, times = 6)
+)
+
+# reuse for shading
+shade_regions <- zoom_regions %>% 
+  select(xmin, xmax)  
+ 
+## Common layers shared across all panels ------------------------------
+base_layers <- list(
+  geom_point(alpha = 0.4, size = 2, shape = 16),
+  geom_rect(
+    data = shade_regions,
+    aes(xmin = xmin, xmax = xmax, ymin = -Inf, ymax = Inf),
+    inherit.aes = FALSE,
+    fill = "darkred", alpha = 0.3
+  ),
+  scale_color_gradient(low = "grey80", high = "black"),
+  labs(x = "Position (bp)", color = "Depth", y = "Alt. allele freq."),
+  theme_minimal(base_size = 12)  +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1, vjust = 1)) 
+)
+
+# 1. Split the data frame into a list of data frames by your variable
+data_list <- split(snp_list, list(snp_list$sample), drop = T)
+
+# 2. Open the PDF device
+pdf(paste0("../../results/by-date/", today, "/variation_breakdown.pdf"), width = 9, height = 6)
+
+# 3. Map over the list, generate a standard plot for each subset, and print
+walk(data_list, function(sub_data) {
+  
+## 1. Full overview plot -------------------------------------------------
+p_overview <- ggplot(sub_data, aes(x = POS, color = `DEPTH`, y = `FREQ`)) +
+  base_layers +
+  geom_vline(xintercept = 10964369, lty = 2, color = "pink") +
+  geom_vline(xintercept = 12046688, lty = 2, color = "pink") +
+  labs(title = paste0(unique(sub_data$sample), ", Full view, Alt AF > 0.02, Depth > 10, Alt count > 1"))
+ 
+## 2. One zoomed panel per region, built programmatically ----------------
+make_zoom_panel <- function(xmin, xmax, label) {
+  ggplot(sub_data, aes(x = POS, color = `DEPTH`, y = `FREQ`)) +
+    base_layers +
+    coord_cartesian(xlim = c(xmin, xmax)) +
+    labs(title = label)
+}
+ 
+zoom_panels <- pmap(zoom_regions, function(label, xmin, xmax) {
+  make_zoom_panel(xmin, xmax, label)
+})
+ 
+## 3. Combine: overview on top, zoom panels in a row below ---------------
+combined <- p_overview / (wrap_plots(zoom_panels, ncol = length(zoom_panels))) +
+  plot_layout(heights = c(2, 1), guides = "collect")
+
+print(combined)
+})
+
+dev.off()
+
+save_plot(combined, "variantion_breakdown_1", today, "variantion_breakdown", "../../results/", height = 7, width = 9)
+
+save_plot(combined, )
+```
+
+# Sweep model for MYB cluster
+
+```{r}
+
+# load diversity scan data
+div_files <- list.files(path = "../results/vg/hap2_vs_hap1", recursive = T, pattern = "interval_.*_diversity.csv", full.names = T)
+
+div_files <- div_files[grepl("four", div_files)]
+
+div_data <- read_csv(div_files, col_names = c("chrom","start","end","total.masked","total.missing","total.empty","total.numeric","total.invariant","total.passed","missing","numeric","passed","theta_pi","theta_watterson","tajimas_d"), id = "file_path", skip = 1) %>%
+  filter(sample %% 2 == 1) %>%
+  mutate(mid = (start+end)/2,
+         sample = as.numeric(gsub("/diversity", "", str_extract(file_path, "[1-9]/diversity"))))
+
+
+ggplot(div_data %>% filter(chrom == "hap1_scaffold_25" & end %% 50e3 == 0), aes(x = (start+end)/2, y = theta_pi, color = as.factor(sample))) +
+  geom_point() +
+  xlim(c(10.5e6, 12.5e6))
+
+# chose extent of sweep data
+# pink-specific k-mer region is: scaffold_25:10964369..12046688
+# so midpoint of the region is about 11505528.5
+# and the window with midpoint 11575000.5 is very close to this, so we'll choose that as our sweep center
+# after 140kb diversity drops again, producing a weird model fit, so we'll focus on <= 140 kb away from sweep center
+sweep_data <- div_data %>%
+  filter(chrom == "hap1_scaffold_25", end %% 50e3 == 0, end <= 12.8e6, end >= 10.8e6) %>%
+  mutate(dist_bp = abs(mid - 11.8e6),
+         sample = factor(sample),
+         sample = fct_recode(sample, "1P" = "1", "2P" = "3", "3P" = "5", "4P" = "7"))
+
+# quick diagnostic plot
+ggplot(sweep_data, aes(x = dist_bp, y = theta_pi, color = as.factor(sample))) +
+  geom_point()
+
+# Choice of recombination rate
+# This is very important. Small values will produce a poor model fit.
+# Many large values will produce similar model fits and one can make the 
+# estimate of s arbitrarily large by increasing recombination rate.
+# Some plant recombination rates:
+# Arabidopsis: 8.06452e-10 (stdpopsim)
+# Helianthus annus: 4e-09 (stdpopsim)
+# Oryza sativa: 8.97e-10 (stdpopsim)
+C_const <- 4e-9
+
+pi0_guess <- sweep_data %>% summarize(max=max(theta_pi, na.rm = T))
+
+for(C_const in seq(from = -10, to = -4, by = 0.5)){
+  print(C_const)
+  C_const <- 10^C_const
+fit <- nls(theta_pi ~ pi0 * (1 - exp(-beta*C_const*dist_bp)),
+           data = sweep_data,
+           start = list(pi0 = pi0_guess$max, beta = 50),
+           # upper = c(pi0 = 0.1, b = 100),
+           # algorithm = "port",
+           control = nls.control(maxiter = 1e6, minFactor = 1e-12, warnOnly = TRUE))
+}
+
+
+summary(fit)
+beta_hat <- coef(fit)["beta"]
+pi_hat <- coef(fit)["pi0"]
+Ne <- 3e5  # plug in your estimate
+
+pvalues <- summary(fit)$coefficients[,4]
+
+# selection coefficient (divide by 2 because its a dominant mutation?)
+s_hat <- 2 * log(2 * Ne) / beta_hat * (1/2)
+
+# Generate a smooth prediction curve across the observed distance range
+pred_df <- data.frame(
+  dist_bp = seq(min(sweep_data$dist_bp, na.rm = TRUE),
+                max(sweep_data$dist_bp, na.rm = TRUE),
+                length.out = 500)
+)
+pred_df$theta_pi_hat <- predict(fit, newdata = pred_df)
+
+# Plot observed vs fitted
+p <- ggplot() +
+  geom_point(data = sweep_data, aes(x = dist_bp, y = theta_pi, shape = factor(sample)),
+             alpha = 0.4, size = 1.5, color = "grey30") +
+  geom_line(data = pred_df, aes(x = dist_bp, y = theta_pi_hat),
+            color = "firebrick", linewidth = 1) +
+  labs(
+    x = "Distance from sweep site (bp)",
+    y = "\u03c04",
+    title = paste0("Hitchiking model\ns = ", signif(s_hat, digits = 2), ", \u03c0* = ",  signif(pi_hat, digits = 2), ", Ne = ", Ne, ", r = ", C_const, "\np-values = \u03c0*: ", format.pval(pvalues[1], digits = 2, eps = 0.001), ", \u03b2: ", format.pval(pvalues[2], digits = 2, eps = 0.001)),
+    shape = "Sample"
+  )
+
+p
+
+save_fig(last_plot(), "hitchhike_model", width_mm = 140, height_mm = 115)
+
+```
+
+
+# genome-wide average pi in 1001G Arabidopsis thaliana, for comparison
+
+```{r}
+atpi <- read_tsv("/global/scratch/users/milesroberts/genomes/arabidopsis_thaliana/four_fold/1135_pi.txt")
+
+atpi %>%
+  group_by(pop) %>%
+  summarise(genome_wide_pi = sum(count_diffs, na.rm = TRUE) /
+                             sum(count_comparisons, na.rm = TRUE))
+
+```
+
+# correlation between CDS density and diversity
+
+```{r}
+#
+pi4_files <- Sys.glob("../results/vg/hap2_vs_hap1/diversity_pooled/pooled/four/grenedalf_results_pooled_w*")
+
+pi4 <- pi4_files %>% 
+  set_names() %>% 
+  map_dfr(~fread(.x), .id = "source_file") |>
+  mutate(window_length = gsub(".*grenedalf_results_pooled_w|_s0_diversity.csv", "", str_extract(source_file, "grenedalf_results_pooled_w.*")))
+
+
+# window size is embedded in the filename; assert a single size file
+# exists (multiple sizes: read the desired cds_windows_w<len>.bed explicitly)
+cds_bed_files <- Sys.glob("../results/cds_windows/cds_windows_w*.bed")
+
+cds <- cds_bed_files %>% 
+  set_names() %>% 
+  map_dfr(~fread(.x, col.names = c("chrom", "start", "end", "cds")), .id = "source_file") |>
+  mutate(window_length = gsub(".*cds_windows_w|.bed", "", str_extract(source_file, "cds_windows_w.*")))
+
+cds_pi <- cds %>% mutate(chrom = gsub("^", "hap1_", chrom),
+               start = start + 1) %>%
+  left_join(pi4, by = c("chrom", "start", "end", "window_length")) %>%
+  mutate(cds_density = cds/(end - start))
+
+r_stats <- cds_pi |>
+  group_by(window_length) |>
+  reframe(enframe(corr_ci_autocorr(pooled.theta_pi, cds_density), name = "statistic", value = "value"))
+
+r_wide <- r_stats |>
+  mutate(value = unlist(value)) |>
+  pivot_wider(names_from = statistic, values_from = value)
+
+custom_titles <- with(
+  r_wide,
+  paste0(
+    "L = ", window_length, "\n",
+    "r = ", signif(r, 2),
+    " [", signif(ci_lower, 2), ", ", signif(ci_upper, 2), "]",
+    "\np = ", signif(p_value, 2), ", n = ", as.integer(n_eff)
+  )
+)
+
+names(custom_titles) <- r_wide$window_length
+
+ggplot(cds_pi, aes(x = cds_density, y = pooled.theta_pi)) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "lm", color = "pink") +
+  facet_wrap(~window_length, scales = "free_x", labeller = as_labeller(custom_titles)) +
+  labs(x = "CDS Density", y = "\u03c04 (pink pools)")
+
+save_fig(last_plot(), "cds_vs_pi_point_pink", width_mm = 183, height_mm = 90)
+
+ggplot(cds_pi |> filter(window_length == "500000"), aes(x = cds_density, y = pooled.theta_pi)) +
+  geom_point(alpha = 0.1) +
+  geom_smooth(method = "lm", color = "pink") +
+  facet_wrap(~window_length, scales = "free_x", labeller = as_labeller(custom_titles)) +
+  labs(x = "CDS Density", y = "\u03c04 (pink pools)") +
+  xlim(c(0, 0.2))
+
+save_fig(last_plot(), "cds_vs_pi_point_pink_w500000", width_mm = 89, height_mm = 89)
+```
+
+# synteny plot
+
+```{r}
+#devtools::install_github("Jiawang1209/ggSynteny")
+#library(ggSynteny)
+
+#remotes::install_github("loukesio/ggsynteny", upgrade = "never")
+library(ggsynteny)
+
+# 1. Load — use the ORIGINAL files (not the _renamed copies)
+syn <- read_mcscanx("../results/mcscanx/collinearity/leptosiphon_all.collinearity",
+                    "../results/mcscanx/collinearity/leptosiphon_all.gff")
+
+# 2. Display labels: keys = the token before the first dot of the mangled species
+sp_fix <- c("hap1" = "Leptosiphon hap1",
+            "hap2" = "Leptosiphon hap2",
+            "lin"  = "Linanthus",
+            "linanthus" = "Linanthus")   # covers both mcscanx-key spellings
+
+# 3. Scaffold number recovery:
+#    hapN: ggsynteny strips leading letters -> "1.scaffold_25"; number = trailing digit run
+#    linanthus (raw NCBI accessions): ".JALGPY010000001.1" -> JALGPY01 + 6-digit scaffold number
+ch <- function(x) {   # mangled chr -> bare scaffold number as character
+  n <- ifelse(str_detect(x, "JALGPY"),
+              as.numeric(sub(".*JALGPY01([0-9]+).*", "\\1", x)),   # 7-digit serial, greedy
+              as.numeric(str_extract(x, "[0-9]+$")))               # hapN: trailing run
+  as.character(n)
+}
+sp_key <- \(x) str_extract(x, "^[^.]+")
+
+# 4. Rebuild both tables in the list
+syn$chromosomes <- syn$chromosomes |>
+  mutate(species = sp_fix[sp_key(species)], chr = ch(chr))
+
+syn$blocks <- syn$blocks |>
+  mutate(across(c(species1, species2), \(s) sp_fix[sp_key(s)]),
+         across(c(chr1, chr2), ch))
+
+# 5. Guard: any NA here means an uncaught name regime — fix before plotting
+stopifnot(!anyNA(syn$chromosomes$species), !anyNA(syn$blocks$species1),
+          !anyNA(syn$blocks$species2), !anyNA(syn$chromosomes$chr))
+
+# 6. Optional: thin the ribbons (1669 blocks raw; package's own precedent is n>=20)
+#syn$blocks <- syn$blocks |> filter(n_genes >= 20)
+
+# 7. Plot
+plot_synteny(syn,
+             species_order = c("Leptosiphon hap2", "Leptosiphon hap1", "Linanthus"),
+             palette = "casa_natal", chr_fill = "per_species")
+
+ggsave(paste0("../../results/by-date/", today, "/synenty_all.pdf"), width = 18, height = 5)
+
+# 8. subset to particular focal chromosomes, then plot
+picked <- list(
+  "Leptosiphon hap1" = c("25"),
+  "Leptosiphon hap2" = c("1", "2", "3"),
+  "Linanthus"        = c("1", "2", "7")
+)
+
+keep <- function(sp, chr) mapply(\(s, c) c %in% picked[[s]], sp, chr)   # unknown species -> dropped
+
+sub_syn <- syn
+
+sub_syn$chromosomes <- syn$chromosomes |> filter(keep(species, chr))
+sub_syn$blocks      <- syn$blocks      |> filter(keep(species1, chr1), keep(species2, chr2))
+
+plot_synteny(sub_syn,
+             species_order = c("Leptosiphon hap2", "Leptosiphon hap1", "Linanthus"),
+             palette = "casa_natal", chr_fill = "per_species")
+
+ggsave(paste0("../../results/by-date/", today, "/synenty_hap1_scaffold_25.pdf"), width = 14, height = 5)
+```
+
+# linkage within single reads
+
+```{r}
+
+library(arrow)
+threshold <- 0.2
+
+# Point to the file without loading it
+file_path <- ("../results/ldx/hap2_vs_hap1/1/1.hap1_scaffold_25.pairs.tsv")
+
+dt_sample <- fread(cmd = paste0("shuf -n 1000000 ", file_path), col.names = c("chrom", "pos1", "pos2", "x11", "x12", "x21", "x22", "pa", "pb", "d1", "d2", "di", "li_mle_r2", "mle_r2", "up_mle_r2", "dc_r2", "A", "a", "B", "b"))
+
+# Create a random filtering mask using a fast internal bernoulli sample
+# dt_sample <- ds %>%
+#   filter(bernoulli_sample(0.005)) %>%
+#   collect() # Only now does the data enter R memory
+
+# calculate distance
+dt_sample <- dt_sample %>% 
+  mutate(d = abs(pos1-pos2),
+         n = 50,
+         R2 = dc_r2) %>%
+  mutate(bin = cut(d, breaks = 40)) %>%
+  group_by(bin) |>
+  summarize(d = mean(d),
+            R2 = mean(R2),
+            n = mean(n),
+            S = n()) |>
+  select(R2, d, n, S)
+
+# Fit Hill and Weir Non-Linear Least Squares (NLS) Model
+hw_model <- nls(
+  R2 ~ hill_weir_r2(d, n, C),
+  data = dt_sample,
+  start = list(C = 0.001),
+  weights = S,
+  control = nls.control(maxiter = 1000, warnOnly = TRUE)
+)
+
+# Extract the fitted recombination parameter (C)
+  fitted_C <- coef(hw_model)["C"]
+  line1 <- paste("Estimated 4Nc:", signif(fitted_C,3), "\n")
+  
+  # Generate Predicted Trend Line Values
+  pred_distances <- seq(0, max(dt_sample$d), length.out = 1000)
+  pred_r2 <- predict(hw_model, newdata = data.frame(d = pred_distances, n = 50))
+  plot_data <- data.frame(d = pred_distances, R2 = pred_r2)
+  
+  # Calculate LD Decay Distance at r^2 threshold (e.g., r2 = 0.2)
+  decay_distance <- pred_distances[which.min(abs(pred_r2 - threshold))]
+  line2 <- paste("LD decays to r^2 =",
+      threshold,
+      "at:",
+      round(decay_distance / 1000, 2),
+      "kb\n")
+  
+  # Plot the Raw Data Bins and the Fitted Hill & Weir Curve
+  ggplot(dt_sample, aes(x = d, y = R2)) +
+    geom_point(alpha = 0.3, color = "darkgray", shape = 16) +
+    #geom_hex() +
+    geom_line(
+      data = plot_data,
+      aes(x = d, y = R2),
+      color = "skyblue",
+      size = 1.2
+    ) +
+    scale_fill_gradient(low = "lightblue1", high = "darkblue", trans = "log10") +
+    geom_hline(yintercept = threshold,
+               linetype = "dashed",
+               color = "pink") +
+    geom_vline(xintercept = decay_distance,
+               linetype = "dashed",
+               color = "pink") +
+    labs(title = paste(line1,line2, sep = ""), 
+         x = "Physical Distance (bp)", 
+         y = "LD (r^2)",
+         fill = "Count")
+  
+    ggsave(paste0("../../results/by-date/", today, "/ld_decay.pdf", sep = ""), width = 7, height = 6)
+
+```
+
+# LD decay in windows along the genome (pool 1)
+
+The LDx pair tables are many GB, so nothing is ever loaded whole:
+Arrow scans the per-scaffold files and pushes the window/bin
+aggregation into the scanner; only the compact summary enters R.
+Every window size of the linked-selection join (500 kb, 100 kb,
+50 kb) gets its own decay curve and its own per-window r^2 table
+(distance lives in the 0-600 bp range -- LDx pairs never exceed the
+500 bp search length). Same pairs, three window geometries: the
+curves show how much the decay estimate depends on the bins.
+
+```{r ld_window_scan}
+vb         <- "hap2_vs_hap1"  # results/ldx/{variant}_vs_{backbone} branch
+id_pool    <- "1"
+
+# one decay curve per window size of the linked-selection join; each size
+# caches its own summary CSV so adding a size never rescans a done size
+window_sizes <- c(5e5, 1e5, 5e4)   # 500 kb, 100 kb, 50 kb
+window_size  <- 5e5                # primary size for the joins below
+bin_width  <- 10             # distance micro-bins for the decay curves
+max_d      <- 500            # pairs past this are anomalies (searchlen = 500)
+top_scaffolds <- 50          # biggest scaffolds shown per raster panel
+min_pairs_fit <- 50         # per-window NLS needs >= this many pairs
+min_bins_fit  <- 4           # ... spanning >= this many distance bins
+recompute  <- FALSE          # TRUE forces the expensive re-scan
+
+# n = chromosomes for the Hill-Weir plateau diagnostic only (see
+# ld_decay_global): rventures::hill_weir_r2 caps expected r^2 at
+# (10/22)*(1 + 36/(22*n)) -- 0.55 at n = sample_size for pool 2 --
+# far below LDx's 0.6-0.9 r^2_direct at short distances, so the decay
+# fit itself is the empirical log-distance model (Feder et al. 2012).
+smp     <- fread("../../config/samples.tsv")
+k       <- smp[as.character(sample_id) == id_pool, sample_size]
+n_chrom <- if (length(k) && !is.na(k)) k else stop("sample size not found!!!")
+
+dir_pairs <- paste0("../results/ldx/", vb, "/", id_pool)
+
+ld_csv <- function(window_size)
+  paste0(dir_pairs, "/", id_pool, "_ld_decay_windows_w",
+         as.integer(window_size), ".csv")
+
+# headerless 20-col LDx rows (see ldx.smk): names assigned positionally
+ldx_schema <- arrow::schema(
+  chrom = arrow::string(),  pos1 = arrow::float64(), pos2 = arrow::float64(),
+  x11 = arrow::float64(), x12 = arrow::float64(), x21 = arrow::float64(),
+  x22 = arrow::float64(), pa = arrow::float64(), pb = arrow::float64(),
+  d1 = arrow::float64(), d2 = arrow::float64(), shared = arrow::float64(),
+  r2_mle_lo = arrow::float64(), r2_mle = arrow::float64(),
+  r2_mle_hi = arrow::float64(), r2_direct = arrow::float64(),
+  A = arrow::float64(), a = arrow::float64(), B = arrow::float64(),
+  b = arrow::float64())
+
+open_ld_pairs <- function() {
+  ds_files <- list.files(
+    dir_pairs, pattern = "\\.pairs\\.tsv$", full.names = TRUE)
+  stopifnot("no per-scaffold pairs.tsv under dir_pairs" = length(ds_files) > 0)
+  ds_files <- ds_files[file.size(ds_files) > 0]   # drop empty scaffolds
+  arrow::open_dataset(ds_files, format = "tsv", schema = ldx_schema)
+}
+
+scan_ld_bins <- function(window_size) {
+  sum_csv <- ld_csv(window_size)
+  if (!recompute && file.exists(sum_csv)) return(fread(sum_csv))
+
+  # one pushdown pass: bin = distance bin index; win = window index.
+  # mean_sq lets sd be rebuilt in R (sd() itself has no Arrow aggregate).
+  # filter out inflated number of 1's for direct method and 0's for mle method
+  dt_bins <- open_ld_pairs() %>%
+    mutate(d   = abs(pos2 - pos1),
+           win = as.integer(floor(pos1 / window_size)),
+           bin = as.integer(d / bin_width)) %>%
+    filter(!is.na(r2_direct)) %>%
+    group_by(chrom, win, bin) %>%
+    filter(r2_direct < 1, r2_mle > 0) |>
+    summarise(n        = n(),
+              mean_r2  = mean(r2_direct),
+              mean_sq  = mean(r2_direct * r2_direct),
+              mean_r2m = mean(r2_mle, na.rm = TRUE),
+              .groups  = "drop") %>%
+    collect() %>%
+    mutate(win_start = win * window_size,
+           d     = bin * bin_width + bin_width / 2,
+           sd_r2 = sqrt(pmax(mean_sq - mean_r2^2, 0))) %>%
+    select(-win)
+
+  far <- dt_bins %>% filter(d >= max_d)
+  if (nrow(far))
+    message("w", as.integer(window_size), ": dropping ", sum(far$n),
+            " pairs with d >= ", max_d, " bp (searchlen anomalies) on: ",
+            paste(unique(far$chrom), collapse = ", "))
+  dt_bins <- dt_bins %>% filter(d < max_d, mean_r2 >= 0)
+
+  fwrite(dt_bins, sum_csv)
+  dt_bins
+}
+
+ld_bins <- setNames(lapply(window_sizes, scan_ld_bins),
+                    as.character(as.integer(window_sizes)))
+dt_bins <- ld_bins[[as.character(as.integer(window_size))]]  # primary size
+
+for (ws in names(ld_bins))
+  cat(sprintf("w%s: %s pairs in %d windows across %d scaffolds\n",
+              ws, sum(ld_bins[[ws]]$n),
+              nrow(distinct(ld_bins[[ws]], chrom, win_start)),
+              nrow(distinct(ld_bins[[ws]], chrom))))
+```
+
+```{r ld_decay_global}
+# genome-wide curve per window size: all windows+scaffolds pooled per
+# distance bin. The window size changes which windows contribute pairs
+# (and how the bin means are weighted), not the distance bins.
+#
+# empirical decay fit (LDx-paper style, Feder et al. 2012 Fig 4):
+# distance-class bin means + log-distance regression. Hill-Weir NLS is
+# NOT used: its curve caps at (10/22)*(1+36/(22*n_chrom)), below the
+# 0.6-0.9 r2_direct LDx reports at short distances (ascertained pairs,
+# upward-biased direct estimator), so its NLS had no headroom.
+hw_cap <- (10 / 22) * (1 + 36 / (22 * n_chrom))
+
+ld_global <- function(dt_bins) {
+  gb <- dt_bins %>%
+    group_by(bin) %>%
+    summarise(n_bin = sum(n),
+              r2_bin = sum(n * mean_r2) / sum(n),
+              .groups = "drop") %>%
+    mutate(d = (bin + 0.5) * bin_width)
+  head_mean <- dt_bins %>%
+    filter(bin * bin_width < 100) %>%
+    summarise(sum(n * mean_r2) / sum(n)) %>%
+    pull()
+  ldfit  <- lm(r2_bin ~ log10(d), data = gb, weights = n_bin)
+  a_int  <- coef(ldfit)[["(Intercept)"]]
+  b_log  <- coef(ldfit)[["log10(d)"]]
+  pred_d <- seq(min(gb$d), max(gb$d), length.out = 500)
+  list(gb        = gb,
+       head_mean = head_mean,
+       decay_d   = if (b_log < 0) 10^((0.2 - a_int) / b_log) else NA_real_,
+       pred      = data.frame(d = pred_d,
+                              R2 = predict(ldfit, data.frame(d = pred_d))))
+}
+
+today_dir <- paste0("../../results/by-date/", today)
+dir.create(today_dir, recursive = TRUE, showWarnings = FALSE)
+
+ld_glob <- setNames(lapply(ld_bins, ld_global), names(ld_bins))
+
+for (ws in names(ld_glob)){
+  g <- ld_glob[[ws]]
+  gcur <- ggplot(g$gb, aes(x = d, y = r2_bin)) +
+    geom_point(aes(size = n_bin)) +
+    geom_line(data = g$pred, aes(x = d, y = R2),
+              color = "skyblue", linewidth = 1.2, inherit.aes = FALSE) +
+    scale_size_area(max_size = 8) +
+    scale_x_log10() +
+    labs(title = sprintf("pool %s, %s bp windows (n = %d): head mean r^2 = %.2f vs\nHill-Weir cap %.2f; r^2 = 0.2 at %.2f kb",
+                         id_pool, ws, n_chrom, g$head_mean, hw_cap, g$decay_d / 1000),
+         x = "Pair distance (bp)", y = "LD (r^2)", size = "# Pairs")
+  print(gcur)
+  ggsave(file.path(today_dir, paste0(id_pool, "_ld_decay_windows_global_w", ws, ".pdf")),
+         gcur, width = 7, height = 6)
+}
+
+# overlay: how much does the decay curve depend on the window geometry?
+gb_all   <- imap_dfr(ld_glob, ~ mutate(.x$gb,   window_length = .y))
+pred_all <- imap_dfr(ld_glob, ~ mutate(.x$pred, window_length = .y))
+gcmp <- ggplot(gb_all, aes(x = d, y = r2_bin, colour = window_length)) +
+  geom_point(aes(size = n_bin), alpha = 0.4) +
+  geom_line(data = pred_all, aes(x = d, y = R2, colour = window_length),
+            linewidth = 1.1, inherit.aes = FALSE) +
+  scale_size_area(max_size = 8) +
+  scale_x_log10() +
+  labs(title = sprintf("pool %s: LD decay by window size", id_pool),
+       x = "Pair distance (bp)", y = "LD (r^2)",
+       size = "# Pairs", colour = "Window (bp)")
+print(gcmp)
+ggsave(file.path(today_dir, paste0(id_pool, "_ld_decay_windows_global_by_size.pdf")),
+       gcmp, width = 7.5, height = 6)
+```
+
+```{r ld_r2_windows}
+# mean r^2 per window, one table per window size, for merging with the
+# other windowed tables. Keyed exactly like the pooled grenedalf
+# diversity windows and cds_windows_w<wlen>.bed: prefixed chrom,
+# 1-based start, window end, and the filename-parsed window_length
+# (character), so it left_join()s straight onto cds_pi / pi4 (the
+# gsub("hap1_") + start+1 hop is already baked into cds_pi).
+# The window mean is pair-count-weighted over the distance bins inside
+# it, consistent with the global curve's bin averages.
+make_ld_win <- function(dt_bins, window_size) {
+  dt_bins %>%
+    group_by(chrom, win_start) %>%
+    summarise(n_pairs        = sum(n),
+              mean_r2_direct = sum(n * mean_r2) / sum(n),
+              mean_r2_mle    = sum(n * mean_r2m, na.rm = TRUE) /
+                sum(n[!is.na(mean_r2m)]),
+              .groups = "drop") %>%
+    mutate(start = win_start + 1,
+           end   = win_start + window_size,
+           window_length = as.character(as.integer(window_size))) %>%
+    select(chrom, start, end, window_length,
+           n_pairs, mean_r2_direct, mean_r2_mle)
+}
+
+ld_wins <- setNames(
+  lapply(window_sizes, function(ws)
+    make_ld_win(ld_bins[[as.character(as.integer(ws))]], ws)),
+  names(ld_bins))
+
+for (ws in names(ld_wins))
+  fwrite(ld_wins[[ws]],
+         paste0(dir_pairs, "/", id_pool, "_r2_windows_w", ws, ".csv"))
+
+ld_win <- ld_wins[[as.character(as.integer(window_size))]]   # primary (500 kb)
+
+# per-size sanity: does every LD window table merge onto the CDS/pi tables?
+ld_win_all <- bind_rows(ld_wins)
+
+cds_ld_pi <- cds_pi %>%
+  left_join(ld_win_all, by = c("chrom", "start", "end", "window_length"))
+
+cds_ld_pi %>%
+  group_by(window_length) %>%
+  summarise(n_cds_windows   = n(),
+            windows_with_r2 = sum(!is.na(mean_r2_direct)),
+            mean_cds_bases  = mean(cds),
+            mean_r2_direct  = weighted.mean(mean_r2_direct,
+                                            w = !is.na(mean_r2_direct),
+                                            na.rm = TRUE),
+            .groups = "drop")
+
+# merge pi, LD, and CDS density across all three window sizes: pi4 and
+# cds are already multi-size (filename-parsed window_length), and each
+# LD table carries the same key, so one join keys all three.
+pi_ld <- pi4 %>%
+  left_join(ld_win_all, by = c("chrom", "start", "end", "window_length")) |>
+  left_join(cds |> mutate(chrom = gsub("^", "hap1_", chrom), start = start+1),
+            by = c("chrom", "start", "end", "window_length")) |>
+  mutate(cds_density = cds/(end - start + 1))
+
+stopifnot("no diversity windows to join against" = nrow(pi_ld) > 0)
+
+pi_ld %>%
+  group_by(window_length) %>%
+  summarise(n_div_windows   = n(),
+            windows_with_r2 = sum(!is.na(mean_r2_direct)),
+            .groups = "drop")
+```
+
+```{r ld_vs_cds_and_pi}
+
+# per-size correlation stats. Windows are nested across sizes (each 50 kb
+# window sits inside a 100 kb and a 500 kb window), so pooling rows would
+# inflate n with duplicated signal -- corr_ci_autocorr corrects
+# along-genome autocorrelation but not cross-size reuse. Stats and plots
+# are therefore faceted per window_length, mirroring the cds_pi chunk.
+corr_wide <- function(tbl, x, y) {
+  tbl %>%
+    group_by(window_length) %>%
+    reframe(enframe(corr_ci_autocorr(.data[[x]], .data[[y]]),
+                    name = "statistic", value = "value")) |>
+    mutate(value = unlist(value)) |>
+    pivot_wider(names_from = statistic, values_from = value)
+}
+size_titles <- function(w)
+  setNames(with(w, paste0("L = ", window_length, "\n",
+                          "r = ", signif(r, 2),
+                          " [", signif(ci_lower, 2), ", ", signif(ci_upper, 2), "]",
+                          "\np = ", signif(p_value, 2),
+                          ", n = ", as.integer(n_eff))),
+           w$window_length)
+
+## CDS density vs pi
+cds_pi_corr <- corr_wide(pi_ld, "cds_density", "pooled.theta_pi")
+
+ggplot(pi_ld, aes(x = cds_density, y = pooled.theta_pi)) +
+  geom_point() +
+  geom_smooth(method = "lm", color = "pink") +
+  facet_wrap(~window_length, scales = "free_x",
+             labeller = as_labeller(size_titles(cds_pi_corr))) +
+  theme(text = element_text(size = 20)) +
+  labs(x = "CDS density", y = "\u03c04")
+
+ggsave(file.path(today_dir, paste0(id_pool, "_cds_vs_pi.pdf")),
+       width = 6.5, height = 6, device = cairo_pdf)
+
+## LD vs CDS density
+ld_cds_corr <- corr_wide(pi_ld, "cds_density", "mean_r2_mle")
+
+ggplot(pi_ld, aes(x = cds_density, y = mean_r2_direct)) +
+  geom_point(alpha = 0.2) +
+  #geom_hex() +
+  geom_smooth(method = "lm", color = "pink") +
+  facet_wrap(~window_length, scales = "free_x",
+             labeller = as_labeller(size_titles(ld_cds_corr))) +
+  theme(text = element_text(size = 20)) +
+  labs(x = "CDS density", y = "Mean R^2 (Direct)")
+
+ggsave(file.path(today_dir, paste0(id_pool, "_ld_vs_cds.pdf")),
+       width = 7, height = 6, device = cairo_pdf)
+
+# partial regression plot
+
+# mod_ld_pi <- lm(pooled.theta_pi ~ mean_r2_direct + cds_density, data = pi_ld |> filter(window_length == "500000"))
+
+block_boot_results <- block_bootstrap_lm(
+    pi_ld |> filter(window_length == "500000"),
+    pooled.theta_pi ~ cds_density + mean_r2_direct,
+    R = 1000, block_length = 3,
+    scaffold_col = "chrom", order_by = "start"
+  )
+  
+plot_partial_regression(mod_ld_pi, primary = "cds_density", xlab = "CDS density", ylab = "\u03c04 Residuals\n(controlling for mean LD)", lwd = 1.5, color = "pink", ci = block_boot_results, ci_colour = "black", point_alpha = 0.2)
+
+ggsave(file.path(today_dir, paste0(id_pool, "_ld_vs_pi_partial_regression.pdf")),
+       width = 5, height = 4, device = cairo_pdf)
+
+#' Plot partial regression
+#'
+#' @param mod a linear model built with base r's lm()
+#' @param primary the variable whose partial regression coefficient you want to plot, must match the variable name used in lm()
+#'
+#' @return ggplot object
+#' @export
+#'
+#' @examples
+# plot_partial_regression <- function(mod, primary, xlab = "Primary variable", ylab = "Residuals", ...){
+# 
+#   y <- mod$model[,1]
+#   
+#   X <- cbind(intercept = 1, mod$model[,2:ncol(mod$model)])
+#   beta <- mod$coefficients
+#   
+#   X_sub <- X[,names(X) != primary]
+#   beta_sub <- beta[names(beta) != primary]
+#   
+#   part_data <- data.frame(
+#     y_part = y - (as.matrix(X_sub) %*% as.matrix(beta_sub)),
+#     x_part = X[,names(X) == primary]
+#   )
+#   
+#   coef_table <- summary(mod)$coefficients
+#   
+#   beta_primary <- coef_table[rownames(coef_table) == primary,1]
+#   se_beta_primary <- coef_table[rownames(coef_table) == primary,2]
+#   p_beta_primary <- coef_table[rownames(coef_table) == primary,4]
+#   
+#   se_factor <- qt(0.975, df.residual(mod))
+#   
+#   if(error_method == "tvalue"){
+#     
+#   }
+#   if(error_method == "block_bootstrap"){
+#   block_boot_results <- block_bootstrap_lm(
+#     pi_ld |> filter(window_length == "500000"),
+#     pooled.theta_pi ~ cds_density + mean_r2_direct,
+#     R = 500, block_length = 4,
+#     scaffold_col = "chrom", order_by = "start",
+#     seed = 123
+#   )
+#   }
+#   
+#   plot_obj <- ggplot(part_data, aes(x = x_part, y = y_part)) +
+#     geom_point(alpha = 0.2) +
+#     geom_abline(slope = beta_primary, intercept = 0, ...) +
+#     geom_abline(slope = beta_primary + se_factor*se_beta_primary, intercept = 0, lty = 2) +
+#     geom_abline(slope = beta_primary - se_factor*se_beta_primary, intercept = 0, lty = 2) +
+#     labs(x = xlab, y = ylab) 
+#   
+#   return(plot_obj)
+# }
+
+
+
+
+
+# facet zoom vs just filter
+ggplot(pi_ld, aes(x = mean_r2_direct, y = pooled.theta_pi)) +
+  geom_point(alpha = 0.2) +
+  #geom_hex() +
+  geom_smooth(method = "lm", color = "pink", data = pi_ld |> filter(mean_r2_direct < 0.65, mean_r2_direct > 0.3)) +
+  facet_zoom(xlim = c(0.3, 0.65)) +
+  theme(zoom = element_rect(colour = "pink", linewidth = 0.8, fill = alpha("pink", 0.01))) +
+  labs(x = "Mean R^2 (Direct LDx)", y = "\u03c04", color = "Count")
+
+pi_ld_filt <- pi_ld |> filter(mean_r2_direct < 0.65, mean_r2_direct > 0.3)
+pi_ld_corr <- corr_wide(pi_ld_filt, "pooled.theta_pi", "mean_r2_mle")
+
+ggplot(pi_ld_filt, aes(x = mean_r2_direct, y = pooled.theta_pi)) +
+  geom_point(alpha = 0.2) +
+  #geom_hex() +
+  geom_smooth(method = "lm", color = "pink") +
+  facet_wrap(~window_length,
+             labeller = as_labeller(size_titles(pi_ld_corr))) +
+  theme(text = element_text(size = 20)) +
+  labs(x = "Mean R^2 (Direct LDx)", y = "\u03c04")
+
+ggsave(file.path(today_dir, paste0(id_pool, "_ld_vs_pi.pdf")),
+       width = 8, height = 4, device = cairo_pdf)
+
+# bs_model <- function(data, indices) {
+#   df_boot <- data[indices, ]               # Resample the dataset
+#   fit <- lm(pooled.theta_pi ~ cds_density + mean_r2_direct, data = df_boot)   # Fit the lm model
+#   return(coef(fit))                        # Return coefficients
+# }
+# 
+# # 2. Run the bootstrap (e.g., 2000 replications)
+# #set.seed(123) # For reproducibility
+# library(boot)
+# boot_results <- boot(data = pi_ld, statistic = bs_model, R = 1000)
+# 
+# boot.ci(boot_results, type = "basic", index = 2) 
+# 
+# # 2. Loop through each coefficient index and extract the "basic" interval
+# num_coefs <- 3
+# coef_names <- c("Intercept", "CDS density", "Mean R2")
+# ci_list <- lapply(1:num_coefs, function(i) {
+#   # Run boot.ci for the specific coefficient index
+#   res <- boot.ci(boot_results, type = "basic", index = i)
+#   
+#   # Extract the lower and upper bounds (found in the last 2 positions of the basic vector)
+#   # res$basic contains [conf_level, index1, index2, lower_bound, upper_bound]
+#   data.frame(
+#     Term = coef_names[i],
+#     Estimate = boot_results$t0[i],
+#     Lower_CI = res$basic[4],
+#     Upper_CI = res$basic[5],
+#     stringsAsFactors = FALSE
+#   )
+# })
+# 
+# ci_table <- do.call(rbind, ci_list)
+# rownames(ci_table) <- NULL # Clean up row names
+# 
+# ggplot(ci_table %>% filter(Term != "Intercept"), aes(x = Term, y = Estimate)) +
+#   geom_linerange(aes(ymin = Lower_CI, ymax = Upper_CI), color = "red", linewidth = 3) +
+#   geom_point(shape = 16, color = "black", size = 3) +
+#   geom_hline(yintercept = 0, lty = 2) +
+#   coord_flip() +
+#   theme(text = element_text(size = 20)) +
+#   labs(y = "Block bootstrap estimate of\nscaled coefficient", x = "Model term", title = "\u03c0 ~ Mean R^2 + CDS density")
+# 
+# ggsave(file.path(today_dir, paste0(id_pool, "_bootstrap_coefficients.pdf")),
+#        width = 7, height = 6, device = cairo_pdf)
+```
+
+
+
+# read depth vs CDS density
+
+```{r depth_vs_cds}
+# Does coverage track CDS density? If CDS-dense windows are simply better
+# covered (mappability, repeat masking, graph construction), then a positive
+# CDS-density/pi correlation can be a bioinformatic artefact rather than
+# biology. Depth comes from the same surjected BAM that produced pi, so it
+# carries the same artefacts -- which is exactly what makes it the right
+# confounder to test.
+#
+# Mean depth per window is rebuilt from 1-kb bins streamed out of the
+# per-pool grenedalf frequency table (one pass per pool, cached; the CSV is
+# written with --write-invariants, so zero-coverage sites are counted and the
+# mean is over all dictionary sites rather than only callable ones).
+# Built by the workflow: `grenedalf_depth_bins` in vg_diversity_all writes
+# results/vg/{variant}_vs_{backbone}/{ID}/depth_bins_{bin}bp.tsv for every
+# pool, one streaming pass over the genome-wide frequency CSV each.
+# Average over the same pools that make up the pooled pi4 superpool
+# (config: grenedalf_pooled_diversity_ids), so depth and diversity describe
+# the same samples.
+depth_pools   <- c("1", "3", "5", "7")
+depth_bin_bp  <- 1000   # must match config[["grenedalf_depth_bin"]]
+depth_pattern <- paste0("../results/vg/hap2_vs_hap1/", depth_pools,
+                        "/depth_bins_", depth_bin_bp, "bp.tsv")
+depth_files   <- Sys.glob(depth_pattern)
+if (length(depth_files) != length(depth_pools)) {
+  stop("missing depth bins - run `snkc vg_diversity_all` (grenedalf_depth_bins) first:\n",
+       paste(depth_pattern[!file.exists(depth_pattern)], collapse = "\n"))
+}
+depth_bins <- rbindlist(lapply(depth_files, fread))[
+  , .(depth_sum = sum(depth_sum), n_sites = sum(n_sites)),
+  by = .(chrom, bin_start)
+]
+
+# rebuild every window size of the linked-selection join from the same bins
+depth_win <- rbindlist(lapply(window_sizes, function(w) {
+  depth_bins[
+    , .(depth_sum = sum(depth_sum), n_sites = sum(n_sites)),
+    by = .(chrom, win = floor((bin_start - 1) / w))
+  ][, .(chrom,
+        start         = as.integer(win * w + 1),
+        window_length = as.character(as.integer(w)),
+        mean_depth    = depth_sum / n_sites)]
+}))
+
+pi_depth <- pi_ld %>%
+  left_join(depth_win, by = c("chrom", "start", "window_length"))
+
+stopifnot("no windows joined to the depth table" =
+            sum(!is.na(pi_depth$mean_depth)) > 0)
+
+pi_depth %>%
+  group_by(window_length) %>%
+  summarize(n = n(), with_depth = sum(!is.na(mean_depth)),
+            mean_depth = mean(mean_depth, na.rm = TRUE),
+            .groups = "drop") %>%
+  print()
+
+## correlations, per window size (windows are nested across sizes)
+depth_cds_corr <- corr_wide(pi_depth, "cds_density", "mean_depth")
+depth_pi_corr  <- corr_wide(pi_depth, "mean_depth", "pooled.theta_pi")
+
+print(depth_cds_corr)
+print(depth_pi_corr)
+
+g_depth_cds <- ggplot(pi_depth, aes(x = cds_density, y = mean_depth)) +
+  #geom_bin2d(bins = 50) +
+  geom_point(alpha = 0.2)+
+  geom_smooth(method = "lm", colour = "pink") +
+  #scale_fill_viridis_c(trans = "log10", name = "windows") +
+  facet_wrap(~window_length, scales = "free_x",
+             labeller = as_labeller(size_titles(depth_cds_corr))) +
+  labs(x = "CDS density", y = "Mean read depth",
+       title = paste0("pools ", paste(depth_pools, collapse = "+"), ": CDS density vs depth")) +
+  theme_minimal() +
+  scale_y_log10() +
+  theme(text = element_text(size = 16))
+
+print(g_depth_cds)
+save_fig(g_depth_cds, "depth_vs_cds", width_mm = 183, height_mm = 115)
+g_depth_pi <- ggplot(pi_depth, aes(x = mean_depth, y = pooled.theta_pi)) +
+  #geom_bin2d(bins = 50) +
+  geom_point(alpha = 0.2)+
+  geom_smooth(method = "lm", colour = "pink") +
+  scale_fill_viridis_c(trans = "log10", name = "windows") +
+  facet_wrap(~window_length, scales = "free_x",
+             labeller = as_labeller(size_titles(depth_pi_corr))) +
+  labs(x = "mean read depth", y = "\u03c04",
+       title = paste0("pools ", paste(depth_pools, collapse = "+"), ": depth vs diversity")) +
+  theme_minimal() +
+  scale_x_log10()+
+  scale_y_log10()+
+  theme(text = element_text(size = 16))
+
+print(g_depth_pi)
+save_fig(g_depth_pi, "depth_vs_pi", width_mm = 183, height_mm = 115)
+## partial regressions on the primary window size: does the CDS-density
+## coefficient survive controlling for depth (and LD)?
+pi_depth_primary <- pi_depth %>% filter(window_length == "500000")
+
+mod_depth <- lm(pooled.theta_pi ~ cds_density + mean_depth + mean_r2_direct,
+                data = pi_depth_primary)
+mod_nodepth <- lm(pooled.theta_pi ~ cds_density + mean_r2_direct,
+                  data = pi_depth_primary)
+
+cat("== pi ~ cds_density + mean_r2_direct\n"); print(summary(mod_nodepth)$coefficients)
+cat("== pi ~ cds_density + mean_depth + mean_r2_direct\n"); print(summary(mod_depth)$coefficients)
+
+boot_depth <- block_bootstrap_lm(
+  pi_depth_primary,
+  pooled.theta_pi ~ cds_density + mean_depth + mean_r2_direct,
+  R = 1000, block_length = 3,
+  scaffold_col = "chrom", order_by = "start"
+)
+print(boot_depth)
+
+```
+
+# Dn/Ds - manual method
+
+## divergence time
+
+```{r}
+dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/DnDs_hap2_vs_hap1.txt") |>
+  mutate(Transcript = gsub("ingroup.", "", inseq))
+
+# divergence time
+dnds |>
+  filter(dS < 1, dS > 0.01) |>
+  mutate(T = dS/(2*7e-9)) |>
+  summarize(T = mean(T))
+```
+
+## MK test
+```{r}
+#dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/DnDs_hap2_vs_hap1.txt") |>
+#  mutate(Transcript = gsub("ingroup.", "", inseq))
+dnds <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results/DnDs.txt") |>
+  mutate(Transcript = gsub("ingroup.", "", inseq))
+
+#pn <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/results/by-date/2026-12-08/PnPs_Pn_hap2_vs_hap1.csv")
+pn <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results/PnPs_Pn.csv")
+
+ps <- fread("/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results/PnPs_Ps.csv")
+
+pnps <- pn |>
+  left_join(ps, by = "Transcript")
+
+dnds_pnps <- dnds |>
+  left_join(pnps, by = "Transcript") |>
+  mutate(alpha = 1 - (Ds*Pn)/(Dn*Ps))
+
+# divergence time
+dnds_pnps |>
+  filter(dS < 1, dS > 0.01) |>
+  mutate(T = dS/(2*7e-9)) |>
+  summarize(T = mean(T))
+
+# DoS
+dnds_pnps |>
+  filter(!is.na(Pn), !is.na(Ps)) |>
+  filter(dS > 0.01, dS < 1) |>
+  filter(Dn > 1, Ds > 1) |>
+  filter(Ps > 1, Pn > 1) |>
+  summarize(Pn = sum(Pn),
+            Ps = sum(Ps),
+            Dn = sum(Dn),
+            Ds = sum(Ds),
+            n = n(),
+            DnDs = Dn/Ds,
+            PnPs = Pn/Ps,
+            NI = (Pn/Ps)/(Dn/Ds),
+            alpha = 1 - (Ds*Pn)/(Dn*Ps),
+            DoS = Dn/(Dn+Ds) - Pn/(Pn+Ps))
+
+# bootstrap CI
+boot_results <- NULL
+b <- 1000
+for(i in 1:b){
+  
+  bres <- dnds_pnps |>
+  filter(!is.na(Pn), !is.na(Ps)) |>
+  filter(dS > 0.01, dS < 1) |>
+  filter(Dn > 1, Ds > 1) |>
+  filter(Ps > 1, Pn > 1) |>
+  sample_n(n(), replace = T) |>
+  summarize(Pn = sum(Pn),
+            Ps = sum(Ps),
+            Dn = sum(Dn),
+            Ds = sum(Ds),
+            n = n(),
+            DnDs = Dn/Ds,
+            PnPs = Pn/Ps,
+            NI = (Pn/Ps)/(Dn/Ds),
+            alpha = 1 - (Ds*Pn)/(Dn*Ps),
+            DoS = Dn/(Dn+Ds) - Pn/(Pn+Ps))
+  
+  boot_results <- rbind(boot_results, bres)
+  
+}
+
+boot_results |> summarize(lwr = quantile(DoS, 0.025),
+                  upr = quantile(DoS, 0.975))
+
+# panther_hits <- panther_hap1 |>
+#   filter(full.evalue < 1e-50) |>
+#   select(gene, PANTHER.family) |>
+#   distinct()
+# 
+# dnds <- dnds |> left_join(panther_hits, by = "gene")
+# 
+# ggplot(dnds, aes(x = dS, y = dN, color = if_else(PANTHER.family == "PTHR10641", T, F))) +
+#   geom_point() +
+#   geom_abline(slope = 1, intercept = 0) +
+#   labs(x = "dS", y = "dN", color = "R2R3 MYB?")
+# 
+# pos_genes <- dnds |>
+#   filter(dN/dS > 1) |>
+#   select(gene) |>
+#   distinct()
+# 
+# fish_tab <- table(dnds$`dN/dS` > 1, dnds$PANTHER.family == "PTHR19446")
+# 
+# fisher.test(fish_tab)
+```
+
+# McDonald-Kreitman tests
+
+Standard MK per gene: Dn/Ds from codon alignments of 1:1 orthologs
+against *Linanthus parryae*, Pn/Ps from the pool allele frequencies
+classified with the degenotate 0-fold/4-fold BEDs. Tables come from the
+`mk` subworkflow (`mk_all`); one table per pool plus a pooled one, with
+codeml pairwise dN/dS reported alongside.
+
+```{r mk_tests}
+
+if (!exists("today_dir")) today_dir <- paste0("../../results/by-date/", today)
+
+mk_by_pool <- list.files("../results/mk", pattern = "^mk_stats_[0-9]+\\.tsv$",
+                         full.names = TRUE) %>%
+  set_names(~ sub("^mk_stats_|\\.tsv$", "", basename(.x))) %>%
+  map_dfr(fread, .id = "pool")
+
+mk_pooled <- fread("../results/mk/mk_stats_pooled.tsv")
+
+# per-pool alpha, restricted to genes with both Dn and Ps (alpha defined)
+mk_by_pool %>%
+  filter(!is.na(alpha)) %>%
+  group_by(pool) %>%
+  summarise(n_genes = n(),
+            mean_alpha = mean(alpha),
+            median_alpha = median(alpha),
+            frac_alpha_pos = mean(alpha > 0),
+            .groups = "drop")
+
+mk_pooled %>%
+  filter(!is.na(alpha)) %>%
+  summarise(n_genes = n(),
+            mean_alpha = mean(alpha),
+            median_alpha = median(alpha),
+            frac_alpha_pos = mean(alpha > 0))
+
+ggplot(mk_pooled, aes(x = dos)) +
+  geom_histogram(bins = 50) +
+  geom_vline(xintercept = 0, lty = 2) +
+  labs(x = "DoS", y = "Genes")
+save_fig(last_plot(), "mk_dos_pooled", width_mm = 140, height_mm = 100)
+ggplot(mk_pooled, aes(x = fisher_q)) +
+  geom_histogram(bins = 50) +
+  geom_vline(xintercept = 0.05, lty = 2) +
+  labs(x = "MK test q-values\n(Fisher exact test)", y = "Genes")
+save_fig(last_plot(), "mk_q_pooled", width_mm = 140, height_mm = 100)
+## qq-plot of pvalues
+
+qqplot_data <- tibble(
+  obs_p_vals = -1*log10(sort(mk_pooled$fisher_p)),
+  exp_p_vals = -1*log10(ppoints(length(mk_pooled$fisher_p)))
+)
+
+ggplot(qqplot_data, aes(x = exp_p_vals, y = obs_p_vals)) +
+  geom_point() +
+  geom_abline(slope = 1, intercept = 0) +
+  labs(y = "-log10(Observed p-values)\n(MK Fisher exact test)", x = "-log10(Expected p-values)\n(uniform distribution)")
+
+ggsave(file.path(today_dir, "mk_qqplot.pdf"),
+       width = 6, height = 6, device = cairo_pdf)
+
+# Remove NA values and sort
+p_vals <- sort(p_vals[!is.na(p_vals)])
+n <- length(p_vals)
+
+# Calculate expected and observed -log10(p)
+expected <- -log10(ppoints(n))
+observed <- -log10(p_vals)
+
+
+ggplot(mk_pooled |> filter(!is.na(alpha)), aes(x = alpha)) +
+  geom_histogram(bins = 50) +
+  labs(x = expression(alpha), y = "Genes",
+       title = "Per-gene standard MK alpha (pooled polymorphism)")
+save_fig(last_plot(), "mk_alpha_pooled", width_mm = 140, height_mm = 100)
+# alpha vs pairwise dN/dS (codeml runmode -2)
+dnds <- fread("../results/mk/dnds.tsv")
+
+mk_omega <- mk_pooled |>
+  inner_join(dnds |> select(gene, omega), by = "gene") |>
+  filter(!is.na(alpha), !is.na(omega))
+
+ggplot(mk_omega, aes(x = omega, y = alpha)) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "lm", color = "pink") +
+  labs(x = expression(omega == d[N]/d[S]), y = expression(alpha))
+save_fig(last_plot(), "mk_alpha_vs_omega", width_mm = 140, height_mm = 120)
+```
+
+
+# VIGS: virus induced gene silencing
+
+## SEQKIT LOCATE (miles' version)
+
+```{r}
+vigs_k <- 19
+target_id <- "g166636.t1"
+allowed_off_targets <- c("g166644.t1", "g166640.t1")
+
+vigs <- read.table("../results/vigs/match_list_19_g166636.t1.txt", header = T)
+
+target <- vigs |>
+  filter((seqID == target_id) | (seqID %in% allowed_off_targets))
+
+off_target <-  vigs |>
+  filter(seqID != target_id) |>
+  filter(!(seqID %in% allowed_off_targets))
+
+x <- target |> 
+  filter(!(patternName %in% off_target$patternName)) |>
+  arrange(start, end) %>%
+  mutate(diff = c(1, diff(start))) |>
+  filter(diff == 1) |>
+  pull(start)
+
+stretches <- split(x, cumsum(c(1, diff(sort(x)) > 1)))
+
+data.frame(
+  stretch = names(stretches),
+  len = unlist(lapply(stretches, length)),
+  start = unlist(lapply(stretches, min)),
+  end = unlist(lapply(stretches, max))
+)
+
+
+lapply(stretches, min)
+```
+
+## MUMMER
+```{r mummer}
+## Input is the `vigs_mummer` rule: `mummer -maxmatch -l <k> -b -n -c` with the
+## target transcript as query and the whole transcriptome as reference. One row
+## per maximal exact match (a shared stretch that cannot be extended either
+## way), which is both smaller and more informative than one row per
+## (k-mer, hit) from seqkit locate: a match of length L covers L - k + 1 k-mers.
+read_mummer <- function(path) {
+  lines <- readLines(path)
+  lines <- lines[nzchar(trimws(lines))]
+  hdr  <- startsWith(trimws(lines), ">")
+  qnames <- sub("^>\\s*", "", trimws(lines[hdr]))
+  idx  <- cumsum(hdr)[!hdr]
+  parts <- strsplit(trimws(lines[!hdr]), "\\s+")
+  tibble(
+    query     = qnames[idx],
+    ref       = vapply(parts, `[`, "", 1),
+    ref_start = as.integer(vapply(parts, `[`, "", 2)),
+    qry_start = as.integer(vapply(parts, `[`, "", 3)),
+    len       = as.integer(vapply(parts, `[`, "", 4))
+  )
+}
+
+target_id <- "g166507.t1"
+vigs_k    <- 19
+min_len   <- 150
+#allowed_off_targets <- c("g166636.t1", "g166640.t1")
+
+mm <- read_mummer(paste0("../results/vigs/mummer_", vigs_k, "_", target_id, ".tsv")) |>
+  mutate(ref_gene = sub("\\..*$", "", ref))
+own_gene <- sub("\\..*$", "", target_id)
+
+## query length comes from the target's own self-match
+qlen <- mm |>
+  filter(ref_gene == own_gene) |>
+  summarise(qlen = max(len)) |>
+  pull(qlen)
+
+target_bases <- 1:qlen
+
+#
+off_target_matches <- mm |>
+  filter(ref_gene != own_gene) |>
+  #filter(!(query %in% allowed_off_targets)) |>
+  transmute(start = qry_start, end = qry_start + len - 1) 
+
+# convert intervals into lists of numbers
+# each number is a base that CANNOT be included in the vigs target
+off_target_bases <- c()
+for(i in 1:nrow(off_target_matches)){
+  start <- as.integer(off_target_matches[i,1])
+  end <- as.integer(off_target_matches[i,2])
+  stopifnot(start <= end)
+  off_target_bases <- c(off_target_bases, start:end)
+}
+
+off_target_bases <- sort(unique(off_target_bases))
+
+# all bases in target NOT covered by a MEM in another sequence 
+clean_bases <- target_bases[!(target_bases %in% off_target_bases)]
+
+clean_stretches <- split(clean_bases, cumsum(c(1, diff(sort(clean_bases)) > 1)))
+
+clean_df <- data.frame(
+  stretch = names(clean_stretches),
+  len = unlist(lapply(clean_stretches, length)),
+  start = unlist(lapply(clean_stretches, min)),
+  end = unlist(lapply(clean_stretches, max))
+) |>
+  filter(len > min_len)
+```
+
+```{r}
+## Input is the `vigs_locate` rule: `seqkit locate -f <target kmers> <transcriptome>`,
+## one row per (k-mer, hit). Kept alongside the MUMmer path: a clean k-mer is one
+## whose patternName never appears outside the target's own gene.
+sk_vigs <- read.table(
+  paste0("../results/vigs/match_list_", vigs_k, "_", target_id, ".txt"),
+  header = TRUE, colClasses = c(seqID = "character", patternName = "character"))
+
+sk_target <- sk_vigs |> filter(seqID == target_id)
+sk_off    <- sk_vigs |> filter(seqID != target_id)
+
+sk_clean <- sk_target |>
+  filter(!patternName %in% sk_off$patternName) |>
+  arrange(start, end)
+
+## collapse consecutive k-mer starts into stretches; a stretch of n k-mers
+## covers nt_len = n + vigs_k - 1 bases
+sk_stretches <- sk_clean |>
+  distinct(start) |>
+  arrange(start) |>
+  mutate(grp = cumsum(c(1L, diff(start)) != 1L)) |>
+  group_by(grp) |>
+  summarise(nt_start = min(start),
+            nt_end   = max(start) + vigs_k - 1,
+            n_kmer   = n(), .groups = "drop") |>
+  mutate(nt_len = nt_end - nt_start + 1) |>
+  filter(nt_len >= min_len) |>
+  arrange(desc(nt_len))
+
+sk_stretches
+```
+
+# Conceptual diagrams of k-mer arithmetic
+
+```{r}
+
+# install.packages("ggVennDiagram")
+library(ggVennDiagram)
+
+x <- list(`1P` = 1:5, `2P` = 3:8, `3P` = 5:10, `4P` = 8:16)
+
+ggVennDiagram(x, label_size = 0, edge_size = 1) +
+  scale_fill_gradient(low = "pink", high = "pink") +  # same color both ends = uniform
+  scale_color_manual(values = rep("black", length(x)))
+
+  save_fig(last_plot(), "pink_venn_diagram", width_mm = 140, height_mm = 140)
+
+
+x <- list(`1W` = 1:5, `2W` = 3:8, `3W` = 5:10, `4W` = 8:16)
+
+ggVennDiagram(x, label_size = 0, edge_size = 0) +
+  scale_fill_gradient(low = "white", high = "white") +  # same color both ends = uniform
+  scale_color_manual(values = rep("black", length(x)))
+
+  save_fig(last_plot(), "white_venn_diagram", width_mm = 140, height_mm = 140)
+``` 
+
+# Pink/white haplotype mixture in the pink pools
+
+```{r, pink_white_haplotype_fraction}
+# Estimate the fraction of white haplotypes carried by the pink pools.
+#
+# Logic: at a site where every white pool is fixed for the ALT allele (ALT is
+# the hap2 allele in freqk's REF|ALT key), every chromosome sampled from a
+# white plant carries ALT. A pink pool is a mixture of pink and white
+# haplotypes, so AF(ALT) in that pool is the fraction of its chromosomes that
+# are the white haplotype -- no genotype calling needed.
+#
+# Source: freqk, not grenedalf. grenedalf cannot resolve REF/ALT here (it is
+# given a .dict, which carries no bases), so it labels the major allele as REF
+# and its FREQ column never exceeds 0.5 -- useless for identifying sites fixed
+# in the white pools. freqk is keyed to the VCF's REF|ALT and its frequencies
+# span 0-1.
+#
+# Files:
+#   filtered_index.txt  comma-separated; col2 = chrom, col3 = pos,
+#                       col5 = REF|ALT, one row per site
+#   {pool}_calls.txt    one line per index row, "ref_af|alt_af"
+# The line number is the join key between the two files.
+
+fk_pink  <- c("1", "3", "5", "7")   # group P in samples.tsv
+fk_white <- c("2", "4", "6", "8")   # group W
+fk_chrom <- "hap1_scaffold_25"
+fk_start <- 0L                      # 0 / large = whole scaffold
+fk_end   <- 300000000L
+fk_fix   <- 0.98                    # "fixed" in a pool-seq sample
+fk_dir   <- "../results/freqk/hap2_vs_hap1"
+fk_cache <- file.path("../../results/by-date", today, "pinkwhite_freqk")
+dir.create(fk_cache, showWarnings = FALSE, recursive = TRUE)
+
+## 1. region rows of the index, with their line numbers. One pass over the
+##    5.2 GB index; cached as a small TSV afterwards.
+fk_idx_file <- file.path(fk_cache, "index_region.tsv")
+if (!file.exists(fk_idx_file)) {
+  cmd <- sprintf(
+    "awk -F, '$2 == \"%s\" && $3 >= %d && $3 <= %d {print NR \"\\t\" $2 \"\\t\" $3 \"\\t\" $5}' %s",
+    fk_chrom, fk_start, fk_end, shQuote(file.path(fk_dir, "filtered_index.txt")))
+  fk_idx <- fread(cmd = cmd, header = FALSE,
+                  col.names = c("line", "chrom", "pos", "refalt"))
+  fwrite(fk_idx, fk_idx_file, sep = "\t", col.names = FALSE)
+} else {
+  fk_idx <- fread(fk_idx_file, header = FALSE,
+                  col.names = c("line", "chrom", "pos", "refalt"))
+}
+stopifnot(nrow(fk_idx) > 0)
+
+## 2. per pool: pull the same line numbers out of the calls file. The calls
+##    file is tens of MB, so this is cheap; the index region file provides the
+##    join key.
+fk_pool_af <- function(pid) {
+  out <- file.path(fk_cache, sprintf("af_%s.tsv", pid))
+  if (!file.exists(out)) {
+    cmd <- sprintf(
+      "awk -v OFS='\t' 'NR == FNR { keep[$1] = $0; next } FNR in keep { print keep[FNR], $0 }' %s %s",
+      shQuote(fk_idx_file),
+      shQuote(file.path(fk_dir, sprintf("%s_calls.txt", pid))))
+    x <- fread(cmd = cmd, header = FALSE,
+               col.names = c("line", "chrom", "pos", "refalt", "af_pair"))
+    x[, line := NULL]
+    fwrite(x, out, sep = "\t", col.names = FALSE)
+  }
+  fread(out, header = FALSE,
+        col.names = c("chrom", "pos", "refalt", "af_pair"))[, pool := pid]
+}
+
+fk_af <- rbindlist(lapply(c(fk_pink, fk_white), fk_pool_af))
+fk_af <- fk_af[grepl("^[ACGTN]+\\|[ACGTN]+$", refalt)]
+fk_af[, c("ref", "alt") := tstrsplit(refalt, "\\|")]
+fk_af[, c("af_ref", "af_alt") := tstrsplit(af_pair, "\\|")]
+fk_af[, `:=`(af_ref = as.numeric(af_ref), af_alt = as.numeric(af_alt))]
+
+## 3. site x pool matrix of AF(ALT)
+fk_wide <- dcast(fk_af, chrom + pos + ref + alt ~ pool,
+                 value.var = "af_alt", fun.aggregate = mean)
+for (p in c(fk_pink, fk_white)) if (!p %in% names(fk_wide)) fk_wide[, (p) := NA_real_]
+
+W <- as.matrix(fk_wide[, ..fk_white])
+P <- as.matrix(fk_wide[, ..fk_pink])
+
+fk_wide[, white_alt := rowSums(!is.na(W) & W >= fk_fix) == length(fk_white)]
+fk_wide[, white_ref := rowSums(!is.na(W) & W <= (1 - fk_fix)) == length(fk_white)]
+fk_wide[, pink_alt_mean := rowMeans(P, na.rm = TRUE)]
+
+cat(sprintf("sites on %s: %d\n  white ALT-fixed: %d\n  white REF-fixed: %d\n",
+            fk_chrom, nrow(fk_wide), sum(fk_wide$white_alt), sum(fk_wide$white_ref)))
+
+## 4. per-pool estimates. white_alt: p = AF(ALT). white_ref: the white allele
+##    is REF, so p = 1 - AF(ALT). frac_alt_gt09 flags markers where pink is
+##    fixed for the same allele as white: those do not distinguish the two
+##    haplotypes and would pull the mean toward 1.
+fk_est <- rbindlist(lapply(fk_pink, function(p) {
+  a <- fk_wide[white_alt == TRUE, get(p)]
+  r <- 1 - fk_wide[white_ref == TRUE, get(p)]
+  data.table(pool          = p,
+             n_white_alt   = length(a),
+             mean_alt      = if (length(a)) mean(a, na.rm = TRUE) else NA_real_,
+             median_alt    = if (length(a)) median(a, na.rm = TRUE) else NA_real_,
+             frac_alt_gt09 = if (length(a)) mean(a > 0.9, na.rm = TRUE) else NA_real_,
+             n_white_ref   = length(r),
+             mean_ref      = if (length(r)) mean(r, na.rm = TRUE) else NA_real_,
+             median_ref    = if (length(r)) median(r, na.rm = TRUE) else NA_real_)
+}))
+print(fk_est)
+
+fwrite(fk_est, paste0("../../results/by-date/", today,
+                      "/pink_white_haplotype_fraction_freqk.tsv"), sep = "\t")
+
+## 5. the distribution is the diagnostic: a single white haplotype gives a
+##    spike at the true fraction; a smear means several white haplotypes, or
+##    that the markers are individual heterozygosity rather than morph-linked.
+fk_long <- melt(fk_wide[white_alt == TRUE, c("pos", fk_pink), with = FALSE],
+                id.vars = "pos", variable.name = "pool", value.name = "af")
+fk_long[, af := ifelse(is.na(af), 0, af)]
+
+p_pw <- ggplot(fk_long, aes(x = af, fill = pool)) +
+  geom_histogram(binwidth = 0.02, boundary = 0, colour = NA, alpha = 0.85) +
+  facet_wrap(~ pool, ncol = 2) +
+  scale_fill_brewer(palette = "Reds", guide = "none") +
+  labs(x = "AF of the white (ALT) allele at white-fixed markers",
+       y = "markers",
+       title = "White-haplotype fraction in the pink pools (freqk)",
+       subtitle = sprintf("%s, %d white ALT-fixed markers",
+                          fk_chrom, sum(fk_wide$white_alt)))
+print(p_pw)
+
+save_fig(last_plot(), "pink_white_haplotype_fraction_freqk", width_mm = 140, height_mm = 100)
+```
+
+# Note on the two marker classes
+
+`white_alt` and `white_ref` are the two possible orientations of the same
+question, and the printed table carries both. Whichever class is large tells
+you which assembly allele is the white haplotype: if `n_white_alt` dominates,
+the hap2 allele is white and `mean_alt` is the estimate; if `n_white_ref`
+dominates, the hap1 allele is white and `mean_ref` is the estimate. Comparing
+the two classes is the quickest check that the marker set is oriented
+consistently.
+
+freqk frequencies carry no read depth, so "fixed" here means AF >= 0.98 and
+nothing more -- a site covered by three reads can pass. That is the one thing
+the grenedalf tables would have contributed (DEPTH), and the reason the
+grenedalf path is preferable in principle once `grenedalf_frequency` is given
+`--reference-genome-fasta` so its FREQ column spans 0-1.
+
+# Main figures
+
+```{r main_figure_2}
+# Composite figure 2: AAA / BCD, 183 x 120 mm (half page).
+#
+#   A  pink-specific k-mer intervals on hap1_scaffold_25 (one extra Mb either
+#      side, to show the cluster is the only place they map), the five
+#      candidate MYB loci as numbered markers, and below the track one gene
+#      model per locus with the k-mer intervals that fall inside it
+#   B  selection scans on hap1_scaffold_25: pi4, Tajima's D and Fst, raw
+#      points plus a smoother, pink pool 1 against white pool 2
+#   C  MYB orthogroup tree (OG0000978), FastTree of the OrthoFinder MSA
+#   D  MYB expression across the 20 RNA-seq libraries
+#
+# Panels are placed with grid viewports so the physical layout (mm) is
+# explicit and no extra package is required.
+
+library(grid)
+
+fig2_dir <- file.path("../../results/by-date", today)
+dir.create(fig2_dir, showWarnings = FALSE, recursive = TRUE)
+
+pink_pools <- c("1", "3", "5", "7")
+white_pools <- c("2", "4", "6", "8")
+loci <- c("g166507", "g166551", "g166636", "g166640", "g166644")
+
+## ---- inputs -------------------------------------------------------------
+
+pbed <- fread("../results/bwa/hap1/P.bed", header = FALSE)
+setnames(pbed, c("scaffold", "start", "end"))
+pbed[, scaf_num := as.integer(sub("^scaffold_", "", scaffold))]
+pbed25 <- pbed[scaf_num == 25]
+
+## scaffold_25 length from the fai when available
+fai_path <- "../../resources/reference/hap1.fasta.fai"
+scaf25_len <- if (file.exists(fai_path)) {
+  f <- fread(fai_path, header = FALSE)
+  f[V1 == "scaffold_25", V2][1]
+} else {
+  max(pbed25$end) * 1.1
+}
+
+## gene models for the five loci (GFF3, gene rows only)
+gff_loci <- fread(
+  cmd = sprintf(
+    "awk -F'\t' '$1==\"scaffold_25\" && $3==\"gene\" && ($9 ~ /%s/)' ../../resources/annotation/hap1.gff3 | cut -f1,4,5,7,9",
+    paste(loci, collapse = "|")
+  ),
+  header = FALSE, sep = "\t", quote = ""
+)
+setnames(gff_loci, c("scaffold", "start", "end", "strand", "attrs"))
+gff_loci[, gene := sub(".*ID=([^;]+).*", "\\1", attrs)]
+
+## ---- A: intervals on scaffold_25 ----------------------------------------
+
+gff_loci[, mid := (start + end) / 2][order(mid)]
+
+## one extra megabase either side of the k-mer cluster: the empty flanks are
+## the point, they show this is the only place on scaffold_25 where
+## pink-specific k-mers map
+zoom <- c(max(0, min(pbed25$start) - 1e6),
+          min(scaf25_len, max(pbed25$end) + 1e6))
+gff_loci_win <- gff_loci[mid >= zoom[1] & mid <= zoom[2]]
+if (nrow(gff_loci_win) < nrow(gff_loci))
+  message("panel A: ", nrow(gff_loci) - nrow(gff_loci_win),
+          " loci outside the zoom window")
+gff_loci_win[, idx := match(gene, loci)]
+## 3, 4 and 5 sit within ~4 mm of each other at this zoom, so the middle one
+## is lifted; 1 and 2 share the baseline row
+gff_loci_win[, lab_y := fifelse(idx == 4, 0.44, 0.30)]
+gff_loci_win[, pt_y := lab_y - 0.14]
+
+p_a <- ggplot() +
+  geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
+               linewidth = 0.4, colour = "grey80") +
+  geom_segment(data = pbed25,
+               aes(x = start, xend = end, y = 0, yend = 0),
+               linewidth = 1.8, colour = col_pink) +
+  ## zoom idiom: an open box over each gene on the track, a filled
+  ## downward triangle beneath it, and a matching upward triangle above the
+  ## gene-model facet below. The facets have independent x scales, so a
+  ## converging wedge would imply an alignment that does not exist.
+  ## numbered markers instead of gene labels: at this zoom the five loci sit
+  ## within a few mm of each other, and the numbers key into the insets below
+  geom_point(data = gff_loci_win, aes(x = mid, y = pt_y),
+             shape = 25, size = 1.5, fill = "black", colour = "black") +
+  geom_text(data = gff_loci_win,
+            aes(x = mid, y = lab_y, label = idx),
+            size = 2.2, fontface = "bold", inherit.aes = FALSE) +
+  annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.12,
+           label = "no pink-specific k-mers", size = 2.1,
+           colour = "grey45", fontface = "italic") +
+  annotate("text", x = zoom[2] - diff(zoom) * 0.18, y = 0.12,
+           label = "no pink-specific k-mers", size = 2.1,
+           colour = "grey45", fontface = "italic") +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
+                     limits = zoom, expand = c(0, 0)) +
+  coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
+  labs(x = NULL, y = NULL) +
+  theme_void(base_size = 7) +
+  theme(axis.text.x = element_text(size = 7),
+        axis.line.x = element_line(linewidth = 0.25),
+        plot.margin = margin(1, 2, 1, 2))
+
+## ---- A insets: gene models with their pink-specific k-mers -------------
+
+## exon-level models for the numbered loci; the primary transcript of each
+## gene is the one with the most exonic bases
+gff_feat <- fread(
+  cmd = sprintf(
+    "awk -F'\\t' '$1==\"scaffold_25\" && ($3==\"exon\" || $3==\"CDS\") && ($9 ~ /%s/)' ../../resources/annotation/hap1.gff3 | cut -f3,4,5,7,9",
+    paste(loci, collapse = "|")),
+  header = FALSE, sep = "\t", quote = "")
+setnames(gff_feat, c("type", "start", "end", "strand", "attrs"))
+gff_feat[, parent := sub(".*Parent=([^;]+).*", "\\1", attrs)]
+gff_feat[, gene := sub("^.*?(g[0-9]+).*$", "\\1", parent)]
+gff_feat[, tx_bp := sum(end - start + 1), by = parent]
+prim <- gff_feat[, .(parent = parent[which.max(tx_bp)]), by = gene]
+mod <- gff_feat[parent %in% prim$parent & type == "exon"]
+if (nrow(mod) == 0) mod <- gff_feat[parent %in% prim$parent & type == "CDS"]
+
+mod <- merge(mod, gff_loci_win[, .(gene, gstart = start, gend = end,
+                                   idx, len = end - start + 1)],
+             by = "gene")
+mod[, `:=`(rel_start = pmax(start, gstart) - gstart + 1,
+            rel_end   = pmin(end,   gend)   - gstart + 1)]
+
+km_models <- rbindlist(lapply(seq_len(nrow(gff_loci_win)), function(i) {
+  g <- gff_loci_win[i]
+  x <- pbed25[start < g$end & end > g$start]
+  if (!nrow(x)) return(NULL)
+  data.table(gene = g$gene,
+             rel_start = pmax(x$start, g$start) - g$start + 1,
+             rel_end   = pmin(x$end,   g$end)   - g$start + 1)
+}), use.names = TRUE)
+if (is.null(km_models))
+  km_models <- data.table(gene = character(), rel_start = integer(),
+                           rel_end = integer())
+
+gene_axis <- unique(gff_loci_win[, .(gene, idx, len = end - start + 1)])
+km_cov <- km_models[, .(covered = sum(rel_end - rel_start + 1)), by = gene]
+gene_axis <- merge(gene_axis, km_cov, by = "gene", all.x = TRUE)
+gene_axis[is.na(covered), covered := 0]
+gene_axis[, cov := covered / len]
+## what each numbered locus is, for readers who do not have the gene IDs
+locus_family <- c(g166507 = "R2R3 MYB", g166551 = "UF3GT",
+                  g166636 = "R2R3 MYB", g166640 = "R2R3 MYB",
+                  g166644 = "R2R3 MYB")
+model_labs <- setNames(
+  sprintf("%d  %s\n%s\n%.1f kb \u00b7 %d%% pink k-mer", gene_axis$idx,
+          gene_axis$gene, locus_family[gene_axis$gene],
+          gene_axis$len / 1000, round(100 * gene_axis$cov)),
+  gene_axis$gene)
+
+p_models <- ggplot() +
+  geom_segment(data = gene_axis, aes(x = 0, xend = len, y = 0, yend = 0),
+               linewidth = 0.3, colour = "grey65") +
+  geom_rect(data = mod,
+            aes(xmin = rel_start, xmax = rel_end, ymin = -0.17, ymax = 0.17),
+            fill = "grey15", colour = NA) +
+  geom_segment(data = km_models,
+               aes(x = rel_start, xend = rel_end, y = -0.42, yend = -0.42),
+               colour = col_pink, linewidth = 0.9) +
+  facet_wrap(~ gene, nrow = 1, scales = "free_x",
+             labeller = as_labeller(model_labs)) +
+  ## explicit limits: without them ggplot puts the bars on the panel edge,
+  ## where they collide with the strip label
+  coord_cartesian(ylim = c(-0.62, 0.30)) +
+  labs(x = NULL, y = NULL,
+       caption = "exons (black)   pink-specific k-mers (pink)") +
+  theme_void(base_size = 6) +
+  theme(strip.text = element_text(size = 5.2, lineheight = 0.9,
+                                  margin = margin(0, 0, 0.6, 0)),
+        panel.spacing = unit(1.6, "mm"),
+        plot.caption = element_text(size = 6, colour = "grey40", hjust = 1),
+        plot.caption.position = "plot",
+        plot.margin = margin(0, 2, 0, 2))
+
+## ---- B: selection scans, pool 1 vs pool 2 -------------------------------
+
+wl <- if (file.exists(sprintf(
+  "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_interval_w50000_s0_diversity.csv"))) 50000 else 100000
+
+read_div <- function(pid, site, wl) {
+  f <- sprintf("../results/vg/hap2_vs_hap1/%s/diversity/%s/grenedalf_results_interval_w%d_s0_diversity.csv",
+               pid, site, wl)
+  if (!file.exists(f)) return(NULL)
+  x <- fread(f)
+  pi_col <- grep("\\.theta_pi$", names(x), value = TRUE)[1]
+  td_col <- grep("\\.tajimas_d$", names(x), value = TRUE)[1]
+  x[chrom == "hap1_scaffold_25",
+    .(start, end, theta_pi = get(pi_col), tajimas_d = get(td_col), pool = pid)]
+}
+
+pools_b <- c("1", "2")
+div4 <- rbindlist(lapply(pools_b, read_div, site = "four", wl = wl))
+div0 <- rbindlist(lapply(pools_b, read_div, site = "zero", wl = wl))
+
+scan <- merge(div4[, .(start, end, pool, pi4 = theta_pi, tajD = tajimas_d)],
+              div0[, .(start, end, pool, pi0 = theta_pi)],
+              by = c("start", "end", "pool"))
+scan[, ratio := fifelse(pi4 > 0, pi0 / pi4, NA_real_)][ratio > 20, ratio := NA_real_]
+
+fst_b <- fread(sprintf(
+  "../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_interval_w%d_s0_fst.csv", wl))
+fst_b <- fst_b[chrom == "hap1_scaffold_25", .(start, end, fst = `1:2.fst`)]
+
+scan_long <- rbind(
+  melt(scan[, .(start, end, pool, pi4, ratio, tajD)],
+       id.vars = c("start", "end", "pool"), variable.name = "metric", value.name = "value"),
+  data.table(start = fst_b$start, end = fst_b$end, pool = "1v2",
+             metric = "Fst", value = fst_b$fst)
+)
+scan_long[, metric := factor(metric,
+  levels = c("pi4", "ratio", "tajD", "Fst"),
+  ## zero-fold / four-fold pi is the degeneracy proxy for piN / piS
+  labels = c("pi[4]", "pi[N]/pi[S]", "\"Tajima's D\"", "Fst~(1~vs~2)"))]
+
+kmer_lo <- min(pbed25$start)
+kmer_hi <- max(pbed25$end)
+
+p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
+  geom_vline(xintercept = c(kmer_lo, kmer_hi),
+             colour = col_pink, linetype = 2, linewidth = 0.35) +
+  geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
+  geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
+  facet_wrap(~ metric, ncol = 1, scales = "free_y", labeller = label_parsed) +
+  ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
+  ## so positional labels attached white to the Fst trace and vice versa
+  scale_colour_manual(values = c(`1` = col_pink, `2` = "grey45", `1v2` = "black"),
+                      breaks = c("1", "2", "1v2"),
+                      labels = c("pink", "white", "Fst"),
+                      name = NULL) +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6)) +
+  ## two lines: the panel is narrow, and the full name on one line overflows it
+  labs(x = "pink haplotype\nscaffold 25 (Mb)", y = NULL) +
+  pub_theme +
+  theme(strip.text = element_text(size = 7, margin = margin(0, 0, 0, 0)),
+        axis.text = element_text(size = 7),
+        axis.title = element_text(size = 8),
+        legend.position = "top", legend.direction = "horizontal",
+        legend.margin = margin(0, 0, 0, 0),
+        legend.text = element_text(size = 6), legend.key.size = unit(3, "mm"),
+        panel.spacing = unit(0.6, "mm"))
+
+## ---- C: MYB tree (FastTree) ---------------------------------------------
+# Drawn by ape's own layout engine and captured as a grid grob, instead of
+# re-implementing phylogram geometry; equal edge lengths make it a cladogram
+# so tips and labels line up.
+
+## prefer the 19-taxon tree that restores hap1.g166640, the tandem
+## duplicate dropped by the expression filter
+tree_file <- "../../results/main_figures/OG0000978_with_g166640.nwk"
+if (!file.exists(tree_file)) tree_file <- "../../results/main_figures/OG0000978_fasttree.nwk"
+cat("tree:", tree_file, "exists:", file.exists(tree_file), "\n")
+if (file.exists(tree_file)) {
+  tr <- read.tree(tree_file)
+} else {
+  msa <- read.FASTA(
+    "../../results/orthofinder/proteomes/OrthoFinder/Results_Nov30/MultipleSequenceAlignments/OG0000978.fa",
+    type = "AA")
+  aa_chr <- vapply(msa, function(s) rawToChar(as.raw(s)), character(1))
+  aa_mat <- do.call(rbind, strsplit(aa_chr, ""))
+  rownames(aa_mat) <- names(msa)
+  tr <- nj(dist.aa(aa_mat))
+}
+
+tr$tip.label <- sub("^([a-z0-9]+)_\\1\\.", "\\1.", tr$tip.label, perl = TRUE)
+ai <- grep("arabidopsis", tr$tip.label, ignore.case = TRUE)
+if (length(ai) > 1) {
+  nd <- getMRCA(tr, tr$tip.label[ai])
+  if (!is.null(nd) && nd > Ntip(tr)) tr <- root(tr, node = nd, resolve.root = TRUE)
+}
+tr <- ladderize(tr)
+cat("tree tips:", Ntip(tr), "\n")
+
+## pairwise dS from the yn00 run (results/dnds/yn_results.txt): the file
+## holds a lower-triangular matrix of "omega (dN dS)" entries, so it is parsed
+## here rather than hard-coded
+ds_pairs <- local({
+  ln  <- readLines("../results/dnds/yn_results.txt", warn = FALSE)
+  ids <- c("g166636", "g166640", "g166644", "g145035")
+  rows <- grep("^g[0-9]+\\.t1", ln, value = TRUE)
+  out <- list()
+  for (r in rows) {
+    a <- sub("\\.t1.*$", "", r)
+    ## each entry is "(dN dS)"; split on "(" and take the second number
+    parts <- strsplit(r, "(", fixed = TRUE)[[1]][-1]
+    ds <- vapply(parts, function(p)
+      as.numeric(strsplit(sub(").*$", "", p), " +")[[1]])[2], numeric(1))
+    for (k in seq_along(ds))
+      out[[length(out) + 1]] <- data.table(a = a, b = ids[k], ds = ds[k])
+  }
+  rbindlist(out)
+})
+## each hap1 copy against its hap2 ortholog; the matrix states the pair in
+## whichever order the row happens to be, so orient on g145035 either way
+ds_lab <- ds_pairs[(a == "g145035") != (b == "g145035"),
+                   .(gene = ifelse(a == "g145035", b, a), ds = ds)]
+ds_lab[, tip := paste("hap1", gene)]
+
+## clade styling: hap1 is the pink material (rose), hap2 grey, arabidopsis
+## green, and linanthus an open circle because it is the white haplotype
+clade_fill   <- c(arabidopsis = col_green, hap1 = col_pink,
+                  hap2 = "grey45", linanthus = "white")
+clade_stroke <- c(arabidopsis = col_green, hap1 = col_pink,
+                  hap2 = "grey45", linanthus = "black")
+clade_pch    <- c(arabidopsis = 16, hap1 = 16, hap2 = 16, linanthus = 21)
+tip_clade  <- sub("^([a-z0-9]+)[._].*$", "\\1", tr$tip.label)
+tip_fill   <- unname(clade_fill[tip_clade])
+tip_stroke <- unname(clade_stroke[tip_clade])
+tip_pch    <- unname(clade_pch[tip_clade])
+## keep the species prefix so each tip reads e.g. "hap1 g166636"
+tr$tip.label <- sub("\\.(t1|[0-9]+)$", "", tr$tip.label)
+tr$tip.label <- sub("^([a-z0-9]+)[._]", "\\1 ", tr$tip.label)
+
+draw_tree_panel <- function() {
+  g <- grid.grabExpr(gridGraphics::grid.echo(function() {
+    par(mar = c(0, 0, 0, 0), xpd = NA)
+    xl <- max(node.depth.edgelength(tr))
+    ## x.lim reaches well past the labels so there is a clear margin to the
+    ## right of each tip for annotating values (e.g. dN/dS)
+    ## the captured grob renders the tree onto a y axis that runs from
+    ## (N + 3) / 2 at the first tip down to (N + 3) / 2 - N at the last one,
+    ## measured against the render; the plain 1..N of plot.phylo does not apply
+    ty <- (Ntip(tr) + 3) / 2 - seq_len(Ntip(tr))
+    plot(tr, type = "phylogram", cex = 0.50, font = 1,
+         edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
+         x.lim = c(0, xl * 2.85), y.lim = c(-2.0, Ntip(tr) + 1.2))
+    tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
+    ## dS for every pair of the four genes shown, as a brace between the two
+    ## tips and the yn00 value alongside it
+    if (!is.null(ty) && nrow(ds_pairs)) {
+      tip_of <- function(g) paste(ifelse(g == "g145035", "hap2", "hap1"), g)
+      pr <- ds_pairs[a != b & !is.na(ds)]
+      pr <- pr[!duplicated(paste(pmin(a, b), pmax(a, b)))]
+      pr[, c("tip_a", "tip_b") := .(tip_of(a), tip_of(b))]
+      pr[, ia := match(tip_a, tr$tip.label)][, ib := match(tip_b, tr$tip.label)]
+      pr <- pr[!is.na(ia) & !is.na(ib)]
+      ## longest spans sit nearest the tree so the brackets nest outward
+      pr[, span := abs(ty[ia] - ty[ib])]
+      setorder(pr, -span, ia)
+      for (k in seq_len(nrow(pr))) {
+        i <- pr$ia[k]; j <- pr$ib[k]
+        xk <- xl * (1.95 + 0.135 * (k - 1))
+        segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
+        segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
+        segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
+        text(xk + xl * 0.05, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
+             srt = 90, adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
+      }
+      ## one label for the whole brace block, placed a fixed npc distance
+      ## above the topmost tip so it does not depend on the y-axis direction
+      y_top <- max(ty[c(pr$ia, pr$ib)])
+      y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
+                          "npc", "user")
+      text(xl * 2.29, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.45,
+           xpd = NA, col = "grey20")
+    }
+
+    ## scale bar drawn directly so the units can be stated: FastTree -lg
+    ## branch lengths are amino-acid substitutions per site
+    sb <- signif(xl / 4, 1)
+    sb_y <- Ntip(tr) + 0.9
+    segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
+    text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
+         cex = 0.36, adj = c(0, 0.5), xpd = NA)
+    ## legend drawn by hand: legend() cannot space four labels inside a
+    ## panel this narrow without the columns colliding
+    lg <- names(clade_fill)
+    lg_x <- c(0, xl * 1.25)
+    lg_y <- c(-0.6, -1.4)
+    for (i in seq_along(lg)) {
+      xi <- lg_x[(i - 1) %% 2 + 1]
+      yi <- lg_y[(i - 1) %/% 2 + 1]
+      points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
+             bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
+      text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.38,
+           col = "grey20", xpd = NA)
+    }
+  }))
+  grid.draw(g)
+}
+
+## ---- D: expression heatmap ----------------------------------------------
+
+expr <- fread("../../resources/rna_seq_alysha/featureCounts_and_salmon_RNAseq_salmon_kmer_31.csv")
+setnames(expr, 1:5, c("library", "tissue", "genotype", "color", "reference"))
+expr[, color := trimws(color)]
+expr_long <- melt(expr, id.vars = c("library", "tissue", "genotype", "color", "reference"),
+                  variable.name = "gene", value.name = "tpm")
+expr_long[, gene := sub("^hap1\\.", "", sub("\\.t1$", "", gene))]
+expr_long[, tpm := as.numeric(tpm)]
+expr_long[, lg := log2(tpm + 1)]
+## the plant part is carried by the icon row under the axis, so the tick
+## label is just the library number
+expr_long[, lab := sub("^LP", "", library)]
+expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
+## the four MYB copies inside the pink-specific k-mer block versus the two
+## flanking copies that sit outside it
+expr_long[, region := factor(
+  ifelse(gene %in% c("g166507", "g166636", "g166640", "g166644"),
+         "in pink-specific k-mer region", "outside region"),
+  levels = c("outside region", "in pink-specific k-mer region"))]
+lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", col_pink, "grey40"))])
+lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
+
+## plant-part icons from docs/plant_parts_icons (closed bud and leaf),
+## tinted to match the library: pink for P, grey for W
+icon_bud  <- png::readPNG("../../docs/plant_parts_icons/bud.png")
+## the bud was traced stem-up; flip it so the stem points down
+icon_bud  <- icon_bud[dim(icon_bud)[1]:1, dim(icon_bud)[2]:1, , drop = FALSE]
+icon_leaf <- png::readPNG("../../docs/plant_parts_icons/leaf.png")
+tint_icon <- function(img, col) {
+  rgb <- grDevices::col2rgb(col) / 255
+  img[, , 1] <- rgb[1]; img[, , 2] <- rgb[2]; img[, , 3] <- rgb[3]
+  img
+}
+expr_key <- unique(expr_long[, .(lab, tissue, color)])
+expr_key <- expr_key[match(levels(expr_long$lab), lab)]
+## one icon per contiguous group (pink bud, white bud, pink leaf, white leaf)
+grp <- rle(paste(expr_key$tissue, expr_key$color))
+grp_end <- cumsum(grp$lengths)
+grp_start <- c(1, head(grp_end, -1) + 1)
+expr_icons <- lapply(seq_along(grp$values), function(g) {
+  key <- expr_key[grp_start[g]]
+  img <- if (key$tissue == "Bud") icon_bud else icon_leaf
+  tint_icon(img, if (key$color == "P") col_pink else "grey40")
+})
+## category i sits at npc (i - 0.65) / (n - 0.7) inside a discrete scale with
+## expand(add = 0.35), so the group centres map straight onto the panel
+n_lab <- nrow(expr_key)
+expr_icon_at <- ((grp_start + grp_end) / 2 - 0.65) / (n_lab - 0.7)
+
+## icons are added as an extra gtable row under the panel column, so they line
+## up with the category positions exactly instead of relying on measured npc
+make_icon_row <- function(icons, at) {
+  g <- gTree()
+  for (k in seq_along(icons)) {
+    img <- icons[[k]]
+    h <- 3.2
+    w <- h * dim(img)[2] / dim(img)[1]
+    g <- grobTree(g, rasterGrob(img, x = unit(at[k], "npc"),
+                                y = unit(0.5, "npc"),
+                                width = unit(w, "mm"), height = unit(h, "mm"),
+                                interpolate = TRUE))
+  }
+  g
+}
+
+add_icon_row <- function(p, icons, at, height = unit(4.6, "mm")) {
+  g <- ggplotGrob(p)
+  pan <- g$layout[grepl("^panel", g$layout$name), ]
+  ## inserted directly under the panel, above the axis labels, still centred on
+  ## each label group
+  last_row <- max(pan$b)
+  g <- gtable::gtable_add_rows(g, heights = height, pos = last_row)
+  gtable::gtable_add_grob(g, make_icon_row(icons, at),
+                          t = last_row + 1, b = last_row + 1,
+                          l = min(pan$l), r = max(pan$r),
+                          name = "icon-row", clip = "off")
+}
+
+p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
+  geom_tile(colour = "white", linewidth = 0.2) +
+  ## region strips sit on the left, beside the gene labels
+  facet_grid(region ~ ., scales = "free_y", space = "free_y", switch = "y",
+             labeller = label_wrap_gen(width = 18)) +
+  scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = -1) +
+  labs(x = NULL, y = NULL,
+       subtitle = "Expression of all MYBs in or near candidate locus") +
+  pub_theme +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,
+                                   colour = unname(lab_cols)),
+        axis.ticks.x = element_line(linewidth = 0.2),
+        axis.text.y = element_text(size = 7),
+        legend.position = "right",
+        legend.key.height = unit(9, "mm"),
+        legend.key.width = unit(2.5, "mm"),
+        legend.title = element_text(size = 6),
+        legend.text = element_text(size = 6),
+        plot.margin = margin(1, 1, 9, 1, "mm"),
+        plot.subtitle = element_text(size = 7, hjust = 0.5, lineheight = 0.95),
+        strip.placement = "outside",
+        strip.text.y.left = element_text(size = 5.5, angle = 90, colour = "grey20"),
+        panel.spacing.y = unit(1.2, "mm"))
+
+## the plant-part icons ride in their own gtable row beneath the panel
+p_expr_icons <- add_icon_row(p_expr, expr_icons, expr_icon_at)
+
+## ---- assembly -----------------------------------------------------------
+
+fig_w <- 184; fig_h <- 120          # mm, 2 columns (journal width)
+fig2_file <- file.path(fig2_dir, "main_figure_2.pdf")
+
+draw_figure <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(
+    4, 3, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
+    ## B is squeezed (0.30 -> 0.22) so the trend lines read as less stretched;
+    ## the freed width goes to the heatmap
+    widths = unit(c(0.22, 0.30, 0.48), "npc"))))
+
+  print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
+  ## track name centred over panel A, drawn in the cell so the y-scale of the
+  ## k-mer track cannot push it out of the panel
+  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 1:3))
+  grid.text("pink haplotype scaffold 25 (Mb)", x = unit(0.5, "npc"),
+            y = unit(1, "npc") - unit(2.8, "mm"),
+            gp = gpar(fontsize = 5.6, col = "black"))
+  popViewport()
+  print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:3))
+  print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 2))
+  draw_tree_panel()
+  popViewport()
+  ## print.gtable does not forward vp, so the viewport is pushed explicitly
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
+  grid.draw(p_expr_icons)
+  popViewport()
+
+  tag <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
+                                       gp = gpar(fontsize = 9, fontface = "bold"))
+  tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag("B", unit(0, "npc"), unit(0.69, "npc") - unit(1, "mm"))
+  tag("C", unit(0.225, "npc"), unit(0.69, "npc") - unit(1, "mm"))
+  tag("D", unit(0.510, "npc"), unit(0.69, "npc") - unit(1, "mm"))
+
+  popViewport()
+}
+
+cairo_pdf(fig2_file, width = fig_w / 25.4, height = fig_h / 25.4, bg = "white")
+draw_figure()
+invisible(dev.off())
+
+png(sub("\\.pdf$", ".png", fig2_file), width = fig_w, height = fig_h,
+    units = "mm", res = 600, bg = "white")
+draw_figure()
+invisible(dev.off())
+
+cat("wrote", fig2_file, "\n")
+```
+
+```{r main_figure_3}
+# Composite figure 3: AB / CD, 183 x 125 mm.
+#
+#   A  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
+#   B  4-fold Fst heatmap, sharing A's sample axis
+#   C  MSMC2 demographic history (callable mask, bootstrap bounds)
+#   D  pi4 vs mean LD r2 per window
+#
+# The LD decay panel was dropped from this figure; its window table is still
+# read below because panel D is built from the same per-window r2.
+#
+# Panels read their inputs directly so this section does not depend on the
+# exploration chunks above having been run in order.
+
+fig3_dir <- file.path("../../results/by-date", today)
+dir.create(fig3_dir, showWarnings = FALSE, recursive = TRUE)
+
+pool_lab <- c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
+
+## ---- B: pi4 within / between -------------------------------------------
+
+read_pi4 <- function(f) {
+  x <- fread(f)
+  col <- grep("theta_pi$", names(x), value = TRUE)[1]
+  data.table(source_file = f, theta_pi = x[[col]])
+}
+
+dxy4 <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_pi-between.csv")
+
+pi4_files <- list.files("../results/vg/hap2_vs_hap1",
+                        pattern = "grenedalf_results_genome_diversity.csv",
+                        recursive = TRUE, full.names = TRUE)
+## keep only the four-fold tables; the recursive glob otherwise mixes cds,
+## four and zero, and the diagonal of the heatmap silently takes the first 8
+pi4_files <- pi4_files[grepl("/diversity/four/", pi4_files)]
+pi4 <- rbindlist(lapply(pi4_files, read_pi4))
+pi4[, sample_id := sub(".*/([1-8])/.*", "\\1", source_file)]
+pi4 <- pi4[order(as.integer(sample_id))]
+
+pi_long <- dxy4 %>%
+  select(matches("^\\d+:\\d+\\.pi-between$")) %>%
+  pivot_longer(everything(), names_to = "pair", values_to = "pi") %>%
+  mutate(pair = sub("\\.pi-between$", "", pair)) %>%
+  separate(pair, into = c("i", "j"), sep = ":", convert = TRUE)
+
+n_pi <- max(pi_long$i, pi_long$j)
+pi_mat <- matrix(NA_real_, n_pi, n_pi, dimnames = list(seq_len(n_pi), seq_len(n_pi)))
+pi_mat[cbind(pi_long$i, pi_long$j)] <- pi_long$pi
+pi_mat[cbind(pi_long$j, pi_long$i)] <- pi_long$pi
+diag(pi_mat) <- pi4$theta_pi[seq_len(n_pi)]
+rownames(pi_mat) <- colnames(pi_mat) <- pool_lab[seq_len(n_pi)]
+
+pi_df <- as.data.frame(pi_mat) %>%
+  rownames_to_column("row") %>%
+  pivot_longer(-row, names_to = "col", values_to = "pi") %>%
+  mutate(row = factor(row, levels = pool_lab),
+         col = factor(col, levels = pool_lab)) %>%
+  filter(as.integer(row) >= as.integer(col))
+
+## lower triangle: row r keeps its first r cells, left-aligned, so the left
+## edge is vertical and the hypotenuse runs from the 1P cell down to 4W
+pi_df <- pi_df %>%
+  mutate(r_i = as.integer(row), c_i = as.integer(col),
+         xi = c_i,
+         yi = length(pool_lab) + 1 - r_i)
+
+## colourbar grob pulled from a donor plot with the same fill scale, so the
+## legends can be drawn inside the empty half of each triangular heatmap
+bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
+  d <- data.frame(x = 1, y = seq(limits[1], limits[2], length.out = 50))
+  g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
+    scale_fill_scico(palette = palette, name = name, direction = direction,
+                     limits = limits) +
+    theme_void() +
+    theme(legend.position = "right", legend.direction = "vertical",
+          legend.key.height = unit(5.5, "mm"), legend.key.width = unit(1.8, "mm"),
+          legend.title = element_text(size = 6),
+          legend.text = element_text(size = 5.5))
+  gtable::gtable_filter(ggplotGrob(g), "guide-box")
+}
+
+## text colour follows the fill actually drawn, so labels stay legible on any
+## scico palette
+text_on_pal <- function(v, palette, direction = 1) {
+  rng <- range(v, na.rm = TRUE)
+  t <- (v - rng[1]) / diff(rng)
+  cols <- scico::scico(256, palette = palette, direction = direction)
+  idx <- pmax(1L, pmin(256L, round(t * 255) + 1L))
+  rgb <- grDevices::col2rgb(cols[idx])
+  lum <- (0.2126 * rgb[1, ] + 0.7152 * rgb[2, ] + 0.0722 * rgb[3, ]) / 255
+  ifelse(lum < 0.55, "white", "grey10")
+}
+
+p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
+  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
+  geom_text(aes(label = sprintf("%.3f", pi),
+                colour = text_on_pal(pi, "bilbao", direction = -1)),
+            size = 2.1, show.legend = FALSE) +
+  scale_colour_identity() +
+  scale_fill_scico(palette = "bilbao", name = "\u03c04", direction = -1) +
+  scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
+                     expand = expansion(add = 0.35), position = "bottom") +
+  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
+                     labels = pool_lab, expand = expansion(add = 0.35)) +
+  labs(subtitle = NULL) +
+  annotation_custom(bar_grob("\u03c04", "bilbao", direction = -1,
+                   limits = range(pi_df$pi, na.rm = TRUE)),
+                    xmin = 6.9, xmax = 8.1, ymin = 5.4, ymax = 7.4) +
+  pub_theme +
+  theme(axis.title = element_blank(), panel.grid = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
+        axis.text.y = element_text(size = 7),
+        legend.position = "none", aspect.ratio = 1,
+        plot.margin = margin(1, 1, 1, 1, "mm"),
+        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+
+## ---- C: Fst heatmap -----------------------------------------------------
+
+fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
+fst_mat[, fst := pool_lab[seq_len(.N)]]
+setnames(fst_mat, c("fst", pool_lab[seq_len(ncol(fst_mat) - 1)]))
+
+fst_df <- fst_mat %>%
+  pivot_longer(-fst, names_to = "col", values_to = "Fst") %>%
+  mutate(fst = factor(fst, levels = pool_lab),
+         col = factor(col, levels = pool_lab)) %>%
+  filter(as.integer(fst) >= as.integer(col))
+
+## mirrored so A and B read as a pair about the shared sample axis: the lower
+## triangle is right-aligned instead of left-aligned
+fst_df <- fst_df %>%
+  mutate(r_i = as.integer(fst), c_i = as.integer(col),
+         xi = length(pool_lab) + 1 - c_i,
+         yi = length(pool_lab) + 1 - r_i)
+
+p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
+  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
+  geom_text(aes(label = sprintf("%.2f", Fst),
+                colour = text_on_pal(Fst, "davos", direction = -1)),
+            size = 2.1, show.legend = FALSE) +
+  scale_colour_identity() +
+  scale_fill_scico(palette = "davos", name = "Fst", direction = -1) +
+  ## mirrored: both axes run 4W (outer left/bottom) to 1P (inner right), so the
+  ## labels are reversed with the geometry and the sample axis sits on the
+  ## outer right edge
+  scale_x_continuous(breaks = seq_along(pool_lab), labels = rev(pool_lab),
+                     expand = expansion(add = 0.35), position = "bottom") +
+  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
+                     labels = pool_lab, expand = expansion(add = 0.35),
+                     position = "right") +
+  labs(subtitle = NULL) +
+  annotation_custom(bar_grob("Fst", "davos", direction = -1,
+                   limits = range(fst_df$Fst, na.rm = TRUE)),
+                    xmin = 0.9, xmax = 2.1, ymin = 5.4, ymax = 7.4) +
+  pub_theme +
+  theme(axis.title = element_blank(), panel.grid = element_blank(),
+        axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
+        axis.text.y = element_text(size = 7),
+        axis.ticks.y = element_line(linewidth = 0.2),
+        legend.position = "none", aspect.ratio = 1,
+        plot.margin = margin(1, 1, 1, 1, "mm"),
+        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+
+## ---- D: MSMC2 demographic history ---------------------------------------
+
+## point estimate plus a stepped block-bootstrap envelope for the genome-wide
+## callable mask; scaling matches the standalone msmc2 chunk (mu, gen)
+mu_msmc  <- 7e-9
+gen_msmc <- 1
+msmc_f <- "../results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt"
+msmc_boot_f <- "../results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt"
+
+if (!file.exists(msmc_f)) {
+  p_d_msmc <- ggplot() + theme_void()
+} else {
+  msmc <- fread(msmc_f)
+  msmc[, `:=`(t = left_time_boundary / mu_msmc * gen_msmc,
+              Ne = (1 / lambda) / (2 * mu_msmc))]
+
+  d_sub <- NULL
+  p_d_msmc <- ggplot(msmc, aes(x = t, y = Ne))
+
+  if (file.exists(msmc_boot_f)) {
+    msmc_boot <- fread(msmc_boot_f,
+                       col.names = c("rep", "time_index", "left_time_boundary",
+                                     "right_time_boundary", "lambda"))
+    msmc_boot[, `:=`(Ne = (1 / lambda) / (2 * mu_msmc),
+                     t_left = left_time_boundary / mu_msmc * gen_msmc,
+                     t_right = right_time_boundary / mu_msmc * gen_msmc)]
+    msmc_band <- msmc_boot[,
+      .(lo = quantile(Ne, 0.025), hi = quantile(Ne, 0.975),
+        t_left = median(t_left), t_right = median(t_right)),
+      by = time_index]
+    ## used by the legend label below, so it must exist before the plot is built
+    d_n <- uniqueN(msmc_boot$rep)
+    ## dashed grey step lines at the 2.5 and 97.5 percentiles rather than a
+    ## ribbon: each msmc2 estimate is constant over its time window, and a
+    ## filled band over log axes reads as a smoothed density it is not
+    lo_dt <- rbind(msmc_band[, .(t = t_left, y = lo)],
+                   data.table(t = max(msmc_band$t_right),
+                              y = tail(msmc_band$lo, 1)))
+    hi_dt <- rbind(msmc_band[, .(t = t_left, y = hi)],
+                   data.table(t = max(msmc_band$t_right),
+                              y = tail(msmc_band$hi, 1)))
+    lo_dt[, what := "bootstrap"]
+    hi_dt[, what := "bootstrap"]
+    p_d_msmc <- p_d_msmc +
+      geom_step(data = lo_dt, aes(x = t, y = y, linetype = what),
+                inherit.aes = FALSE, colour = "grey55", linewidth = 0.3) +
+      geom_step(data = hi_dt, aes(x = t, y = y, linetype = what),
+                inherit.aes = FALSE, colour = "grey55", linewidth = 0.3) +
+      scale_linetype_manual(
+        values = c(bootstrap = "dashed"), name = NULL,
+        labels = c(bootstrap = sprintf("95%% CI, %d bootstrap replicates", d_n)))
+  }
+
+  p_d_msmc <- p_d_msmc +
+    geom_step(colour = col_pink, linewidth = 0.45) +
+    scale_x_log10() + scale_y_log10() +
+    labs(x = "years ago", y = "Ne") +
+    pub_theme +
+    theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+          legend.position = c(0.98, 0.97), legend.justification = c(1, 1),
+          legend.text = element_text(size = 6),
+          legend.key.width = unit(5, "mm"),
+          legend.background = element_blank(),
+          legend.margin = margin(0, 0, 0, 0))
+}
+
+## ---- E: LD decay --------------------------------------------------------
+
+ld_cache <- "../results/ldx/hap2_vs_hap1/1/1_ld_decay_windows_w50000.csv"
+if (!file.exists(ld_cache)) {
+  alt <- list.files("../results/ldx/hap2_vs_hap1/1",
+                    pattern = "_ld_decay_windows_w[0-9]+\\.csv$", full.names = TRUE)
+  ld_cache <- alt[order(as.integer(sub(".*_w([0-9]+)\\.csv", "\\1", alt)))[1]]
+}
+ld_bin <- if (length(ld_cache) && !is.na(ld_cache[1]) && file.exists(ld_cache[1])) fread(ld_cache[1]) else NULL
+
+## ---- F: pi4 vs mean LD --------------------------------------------------
+
+if (is.null(ld_bin)) {
+  p_f <- ggplot() + theme_void()
+} else {
+  win_ld <- ld_bin %>%
+    group_by(chrom, win_start) %>%
+    summarise(mean_r2 = sum(n * mean_r2) / sum(n), .groups = "drop")
+
+  pooled_pi_file <- function(site) {
+    base <- sprintf("../results/vg/hap2_vs_hap1/diversity_pooled/pooled/%s", site)
+    cands <- sprintf("%s/grenedalf_results_pooled_w%d_s0_diversity.csv", base,
+                     c(500000, 100000, 50000))
+    hit <- cands[file.exists(cands)]
+    if (length(hit)) hit[1] else NA_character_
+  }
+  f_pi <- pooled_pi_file("four")
+
+  if (is.na(f_pi)) {
+    p_f <- ggplot() + theme_void()
+  } else {
+    pi_win <- fread(f_pi)
+    pi_col <- grep("theta_pi$", names(pi_win), value = TRUE)[1]
+    pi_win <- pi_win[, .(chrom, win_start = as.integer(start) - 1L,
+                         pooled_pi = get(pi_col))]
+    win_ld <- as.data.table(win_ld)
+    win_ld[, win_start := as.integer(win_start)]
+    pi_ld2 <- merge(win_ld, pi_win, by = c("chrom", "win_start"))
+
+    if (nrow(pi_ld2) < 50) {
+      p_f <- ggplot() + theme_void()
+    } else {
+      ## the pooled table must be the pink superpool (1,3,5,7); verify from
+      ## the merge table the rule wrote alongside it rather than assuming
+      mt <- file.path(dirname(dirname(f_pi)), "pooled_merge_table.csv")
+      if (file.exists(mt)) {
+        members <- unique(fread(mt, header = FALSE)$V1)
+        if (!setequal(members, c("1", "3", "5", "7")))
+          warning("pooled pi file is not the 1/3/5/7 pink superpool: ",
+                  paste(members, collapse = ","))
+      }
+      e_stats <- tryCatch(rventures::corr_ci_autocorr(pi_ld2$mean_r2, pi_ld2$pooled_pi),
+                          error = function(e) {
+                            cat("corr_ci_autocorr failed:",
+                                conditionMessage(e), "\n")
+                            NULL
+                          })
+      e_sub <- if (is.null(e_stats)) {
+        sprintf("n = %d windows", nrow(pi_ld2))
+      } else {
+        bquote(
+          r == .(sprintf("%.2f", e_stats[["r"]])) ~
+            "[" * .(sprintf("%.2f", e_stats[["ci_lower"]])) * ", " *
+            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]" * "," ~
+            p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
+            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]])))
+      }
+      p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
+        geom_point(alpha = 0.35, size = 0.9) +
+        geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
+                    formula = y ~ x) +
+        labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
+        pub_theme +
+        theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+              aspect.ratio = 1,
+              plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+    }
+  }
+}
+
+## ---- assembly -----------------------------------------------------------
+
+draw_figure3 <- function() {
+  grid.newpage()
+  ## a thin spacer row keeps the rotated sample labels of the heatmaps off the
+  ## subtitles of the panels below
+  pushViewport(viewport(layout = grid.layout(
+    3, 1, heights = unit(c(0.52, 0.03, 0.45), "npc"))))
+
+  ## two rows of two: the heatmaps share the sample axis and sit side by side;
+  ## the bottom row gives the trace slightly more room than the scatter, whose
+  ## aspect ratio is fixed by its own axes
+  pushViewport(viewport(layout.pos.row = 1))
+  pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.5, 0.5), "npc"))))
+  print(p_b, vp = viewport(layout.pos.col = 1))
+  print(p_c, vp = viewport(layout.pos.col = 2))
+  popViewport(2)
+
+  pushViewport(viewport(layout.pos.row = 3))
+  pushViewport(viewport(layout = grid.layout(1, 2, widths = unit(c(0.52, 0.48), "npc"))))
+  print(p_d_msmc, vp = viewport(layout.pos.col = 1))
+  print(p_f,      vp = viewport(layout.pos.col = 2))
+  popViewport(2)
+
+  tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
+                                        gp = gpar(fontsize = 9, fontface = "bold"))
+  tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
+  tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("C", unit(1, "mm"),                    unit(0.49, "npc") - unit(1, "mm"))
+  tag2("D", unit(0.52, "npc") + unit(1, "mm"), unit(0.49, "npc") - unit(1, "mm"))
+  popViewport()
+}
+
+fig3_file <- file.path(fig3_dir, "main_figure_3.pdf")
+cairo_pdf(fig3_file, width = 184 / 25.4, height = 132 / 25.4, bg = "white")
+draw_figure3()
+invisible(dev.off())
+
+png(sub("\\.pdf$", ".png", fig3_file), width = 184, height = 132, units = "mm",
+    res = 600, bg = "white")
+draw_figure3()
+invisible(dev.off())
+
+cat("wrote", fig3_file, "\n")
+```
+
+```{r range_map}
+## ---- range map -----------------------------------------------------------
+## GBIF occurrences over US state and Mexico outlines. Uses the maps package
+## (plain polygons, no GDAL/GEOS) and caches the occurrence pull.
+
+occ_cache <- "../../results/by-date/range_map/leptosiphon_parviflorus_gbif_all.rds"
+dir.create(dirname(occ_cache), showWarnings = FALSE, recursive = TRUE)
+
+if (!file.exists(occ_cache) && requireNamespace("rgbif", quietly = TRUE)) {
+  ## occ_search pages internally, so this pulls essentially the whole
+  ## research-grade set rather than a single capped page
+  hit <- try(rgbif::occ_search(scientificName = "Leptosiphon parviflorus",
+                               hasCoordinate = TRUE, hasGeospatialIssue = FALSE,
+                               limit = 100000), silent = TRUE)
+  if (!inherits(hit, "try-error") && !is.null(hit$data) && nrow(hit$data)) {
+    keep <- intersect(c("decimalLongitude", "decimalLatitude", "year",
+                        "stateProvince", "basisOfRecord"),
+                      names(hit$data))
+    saveRDS(as.data.frame(hit$data)[, keep, drop = FALSE], occ_cache)
+  }
+}
+
+occ <- if (file.exists(occ_cache)) as.data.table(readRDS(occ_cache)) else NULL
+win <- list(x = c(-124.5, -112), y = c(27, 41))
+
+if (!requireNamespace("maps", quietly = TRUE)) {
+  p_range <- ggplot() + theme_void() +
+    annotate("text", x = 0, y = 0, size = 2.2, label = "range map needs the maps package")
+} else {
+  us_st <- as.data.table(ggplot2::map_data("state"))
+  mx <- as.data.table(ggplot2::map_data("world", region = "Mexico"))
+  us_st <- us_st[between(long, win$x[1], win$x[2]) & between(lat, win$y[1], win$y[2])]
+  mx <- mx[between(long, win$x[1], win$x[2]) & between(lat, win$y[1], win$y[2])]
+
+  p_range <- ggplot() +
+    geom_polygon(data = mx, aes(long, lat, group = group),
+                 fill = "grey94", colour = "grey72", linewidth = 0.12) +
+    geom_polygon(data = us_st, aes(long, lat, group = group),
+                 fill = "grey94", colour = "grey72", linewidth = 0.12)
+
+  n_occ <- 0L
+  if (!is.null(occ) && nrow(occ) > 0) {
+    occ_use <- occ[between(decimalLongitude, win$x[1], win$x[2]) &
+                   between(decimalLatitude, win$y[1], win$y[2])]
+    ## map.where() returns NA over water in the world database, which is the
+    ## cheapest land mask available without sf/GDAL
+    occ_use <- occ_use[!is.na(maps::map.where("world",
+                                             decimalLongitude, decimalLatitude))]
+    n_occ <- nrow(occ_use)
+    if (nrow(occ_use) > 0) {
+      ## with tens of thousands of records the points overplot into a blob,
+      ## so switch to a binned density surface
+      if (nrow(occ_use) > 3000) {
+        p_range <- p_range +
+          geom_bin2d(data = occ_use,
+                     aes(decimalLongitude, decimalLatitude, fill = after_stat(count)),
+                     binwidth = c(0.2, 0.2), alpha = 0.9, inherit.aes = FALSE) +
+          scale_fill_gradient(low = "#FBE4EC", high = "#8B0033",
+                              name = "records", trans = "sqrt",
+                              breaks = c(0, 250, 500))
+      } else {
+        p_range <- p_range +
+          geom_point(data = occ_use, aes(decimalLongitude, decimalLatitude),
+                     inherit.aes = FALSE, colour = "#C2185B",
+                     size = 0.4, alpha = 0.45)
+      }
+    }
+  }
+
+  p_range <- p_range +
+    coord_fixed(ratio = 1.15, xlim = win$x, ylim = win$y, expand = FALSE) +
+    labs(subtitle = sprintf("Leptosiphon parviflorus occurrences (GBIF, n = %s)",
+                            format(n_occ, big.mark = ","))) +
+    theme_void(base_size = 7) +
+    theme(plot.subtitle = element_text(size = 6, hjust = 0),
+          legend.position = "bottom", legend.direction = "horizontal",
+          legend.title = element_text(size = 6),
+          legend.text = element_text(size = 5),
+          legend.key.width = unit(8, "mm"), legend.key.height = unit(2.5, "mm"),
+          plot.margin = margin(1, 1, 1, 1, "mm"))
+
+  ## four-point transect (Bay Area), shown as a zoomed inset
+  transect <- data.frame(
+    lat = c(37.405242, 37.402268, 37.402161, 37.402007),
+    lon = c(-122.225395, -122.218859, -122.217964, -122.215554))
+
+  p_range <- p_range +
+    geom_point(data = data.frame(lon = mean(transect$lon), lat = mean(transect$lat)),
+               aes(lon, lat), inherit.aes = FALSE, shape = 21, size = 1.2,
+               stroke = 0.35, colour = "grey15", fill = "white")
+
+  p_transect <- ggplot(transect, aes(lon, lat)) +
+    geom_path(colour = "grey35", linewidth = 0.28) +
+    geom_point(colour = "#C2185B", size = 0.95) +
+    coord_fixed(ratio = 1 / cos(mean(transect$lat) * pi / 180),
+                xlim = range(transect$lon) + c(-0.0012, 0.0012),
+                ylim = range(transect$lat) + c(-0.0007, 0.0007),
+                expand = FALSE) +
+    scale_x_continuous(labels = function(x) sprintf("%.3f", x),
+                       breaks = scales::breaks_pretty(n = 3)) +
+    scale_y_continuous(labels = function(x) sprintf("%.3f", x),
+                       breaks = scales::breaks_pretty(n = 2)) +
+    labs(subtitle = "transect") +
+    theme_void(base_size = 5) +
+    theme(panel.background = element_rect(fill = "white", colour = NA),
+          panel.border = element_rect(fill = NA, colour = "grey40",
+                                      linewidth = 0.25),
+          axis.text = element_text(size = 3.6),
+          plot.subtitle = element_text(size = 4.6, hjust = 0),
+          plot.background = element_rect(fill = "white", colour = NA),
+          plot.margin = margin(0.6, 0.6, 0.6, 0.6, "mm"))
+
+  ## inset sits over the empty eastern Pacific so it occludes no occurrences
+  if (requireNamespace("patchwork", quietly = TRUE)) {
+    p_range <- p_range +
+      patchwork::inset_element(p_transect, left = 0.02, bottom = 0.30,
+                               right = 0.47, top = 0.60,
+                               align_to = "panel")
+  }
+}
+
+save_fig(p_range, "range_map", width_mm = 70, height_mm = 88)
+```
+
+```{r unique_snps}
+## ---- unique SNP set across pools -----------------------------------------
+## Pass 1 streams each pool's grenedalf frequency table through Arrow with the
+## site filters applied, so only the surviving rows are ever materialised.
+## Pass 2 unions those small tables, drops positions whose ALT differs
+## between pools, and writes one row per unique SNP.
+##
+## Filters mirror the workflow: depth and ALT count are the MK thresholds
+## (config: mk_min_depth, mk_min_alt_count); the AF floor drops rare variants,
+## which are the main source of Pn noise.
+
+snp_min_depth <- 10
+snp_min_alt_count <- 3
+snp_min_af <- 0.05
+
+snp_dir <- file.path("../../results/by-date", today, "snp_sets")
+dir.create(snp_dir, showWarnings = FALSE, recursive = TRUE)
+
+freq_cols <- c("CHROM", "POS", "REF", "ALT", "REF_CNT", "ALT_CNT", "DEPTH", "FREQ")
+snp_pools <- as.character(1:8)
+snp_group <- c("1" = "pink", "3" = "pink", "5" = "pink", "7" = "pink",
+               "2" = "white", "4" = "white", "6" = "white", "8" = "white")
+
+snp_pq <- file.path(snp_dir, sprintf("pool_%s.parquet", snp_pools))
+names(snp_pq) <- snp_pools
+
+for (p in snp_pools) {
+  src <- sprintf("../results/vg/hap2_vs_hap1/%s/grenedalf_results_frequency.csv", p)
+  if (!file.exists(src)) {
+    warning("missing frequency table for pool ", p)
+    next
+  }
+  ds <- arrow::open_dataset(src, format = "csv", skip_rows = 1,
+                            column_names = freq_cols)
+  stopifnot(all(freq_cols %in% names(ds)))
+
+  ds |>
+    dplyr::filter(DEPTH >= snp_min_depth,
+                  ALT_CNT >= snp_min_alt_count,
+                  FREQ > snp_min_af, FREQ < 1) |>
+    dplyr::select(CHROM, POS, REF, ALT, ALT_CNT, DEPTH, FREQ) |>
+    dplyr::mutate(pool = p) |>
+    arrow::write_parquet(snp_pq[[p]])
+  cat("pool", p, "done\n")
+}
+
+snp <- rbindlist(lapply(snp_pq[file.exists(snp_pq)], arrow::read_parquet))
+snp[, group := snp_group[pool]]
+
+snp_sites <- snp[, .(n_alt = uniqueN(ALT), n_pools = uniqueN(pool)),
+                 by = .(CHROM, POS)]
+
+snp_unique <- snp_sites[n_alt == 1L]
+snp_final <- merge(
+  snp[, .(CHROM, POS, REF, ALT, pool, group, FREQ)],
+  snp_unique[, .(CHROM, POS)], by = c("CHROM", "POS"))
+
+snp_out <- snp_final[, .(REF = REF[1], ALT = ALT[1],
+                         n_pools = uniqueN(pool),
+                         n_pink = uniqueN(pool[group == "pink"]),
+                         n_white = uniqueN(pool[group == "white"]),
+                         mean_af = mean(FREQ)),
+                     by = .(CHROM, POS)]
+setorder(snp_out, CHROM, POS)
+fwrite(snp_out, file.path(snp_dir, "unique_snps.tsv"), sep = "\t")
+
+cat("candidate sites:", nrow(snp_sites),
+    " unique SNPs:", nrow(snp_out),
+    " multiallelic dropped:", nrow(snp_sites) - nrow(snp_unique), "\n")
+cat("pink-only:", nrow(snp_out[n_pink > 0 & n_white == 0]),
+    " white-only:", nrow(snp_out[n_white > 0 & n_pink == 0]),
+    " shared:", nrow(snp_out[n_pink > 0 & n_white > 0]), "\n")
+```
+
+```{r myb_cluster_linanthus}
+# The MYB tandem array in L. parryae: the seven OG0000978 members sit on one
+# scaffold, spread over ~585 kb. Top panel: the genomic track with one arrow
+# per gene (all on the minus strand, so the arrows point left). Bottom panel:
+# exon models, one row per gene, on a common per-gene scale. A shared genomic
+# scale is not usable here - a 2 kb gene would be 0.8 mm wide.
+
+lin_genes <- c("g297", "g299", "g307", "g308", "g312", "g314", "g315")
+lin_scaffold_lab <- "JALGPY010000001.1"
+
+gff_lin <- fread(
+  cmd = sprintf(
+    "awk -F'\\t' '($3==\"gene\" || $3==\"exon\") && ($9 ~ /%s/)' ../results/braker/linanthus/braker.gff3 | cut -f1,3,4,5,7,9",
+    paste(lin_genes, collapse = "|")),
+  header = FALSE, sep = "\t", quote = "")
+setnames(gff_lin, c("scaffold", "type", "start", "end", "strand", "attrs"))
+gff_lin[, id     := sub(".*ID=([^;]+).*", "\\1", attrs)]
+gff_lin[, parent := sub(".*Parent=([^;]+).*", "\\1", attrs)]
+
+genes_lin <- gff_lin[type == "gene", .(gene = id, scaffold, start, end, strand)]
+genes_lin[, len := end - start + 1]
+genes_lin <- genes_lin[gene %in% lin_genes]
+
+exons_lin <- gff_lin[type == "exon" & grepl("\\.t1$", parent),
+                     .(tx = parent, start, end)]
+exons_lin[, gene := sub("\\..*$", "", tx)]
+exons_lin <- merge(exons_lin, genes_lin[, .(gene, gstart = start, gend = end,
+                                           len, strand)], by = "gene")
+## models are drawn 5'->3': these genes are all on the minus strand, so the
+## coordinate is measured from the gene's right-hand end
+exons_lin[, `:=`(rs = ifelse(strand == "-", gend - end + 1, start - gstart + 1),
+                 re = ifelse(strand == "-", gend - start + 1, end - gstart + 1))]
+
+## gene order along the scaffold; the top row is the leftmost gene
+ord <- genes_lin[order(start)][, .(gene, len, y = rev(seq_len(.N)))]
+exons_lin <- merge(exons_lin, ord[, .(gene, y)], by = "gene")
+genes_lin <- merge(genes_lin, ord[, .(gene, y)], by = "gene")
+
+span <- c(min(genes_lin$start) - 2e4, max(genes_lin$end) + 2e4)
+tri_w <- diff(span) * 0.005
+tri <- rbindlist(lapply(seq_len(nrow(genes_lin)), function(i) {
+  g <- genes_lin[i]
+  mid <- (g$start + g$end) / 2
+  data.table(gene = g$gene,
+             x = c(mid - tri_w, mid + tri_w, mid + tri_w),
+             y = c(0, 0.17, -0.17))
+}))
+
+p_myb_track <- ggplot() +
+  geom_segment(aes(x = span[1], xend = span[2], y = 0, yend = 0),
+               colour = "grey80", linewidth = 0.4) +
+  geom_polygon(data = tri, aes(x = x, y = y, group = gene), fill = "black") +
+  geom_text(data = genes_lin, aes(x = (start + end) / 2, y = 0.40, label = gene),
+            size = 2.3) +
+  annotate("text", x = span[2], y = 0.90, hjust = 1, size = 2.6,
+           label = sprintf("L. parryae scaffold %s (Mb)", lin_scaffold_lab)) +
+  scale_x_continuous(labels = function(x) sprintf("%.2f", x / 1e6),
+                     limits = span, expand = c(0, 0)) +
+  coord_cartesian(ylim = c(-0.35, 1.00), clip = "off") +
+  labs(x = NULL, y = NULL) +
+  theme_void(base_size = 7) +
+  theme(axis.text.x = element_text(size = 6.5),
+        axis.line.x = element_line(linewidth = 0.25),
+        plot.margin = margin(1, 12, 1, 2))
+
+p_myb_models <- ggplot() +
+  geom_segment(data = ord, aes(x = 0, xend = len / 1000, y = y, yend = y),
+               colour = "grey60", linewidth = 0.3) +
+  geom_rect(data = exons_lin,
+            aes(xmin = rs / 1000, xmax = re / 1000,
+                ymin = y - 0.17, ymax = y + 0.17),
+            fill = "grey15", colour = NA) +
+  scale_y_continuous(breaks = ord$y,
+                     labels = sprintf("%s (%.1f kb)", ord$gene, ord$len / 1000)) +
+  scale_x_continuous(labels = function(x) sprintf("%.1f", x)) +
+  coord_cartesian(xlim = c(0, max(ord$len) / 1000), ylim = c(0.4, nrow(ord) + 0.6)) +
+  labs(x = "position within gene (kb, 5\u2032\u21923\u2032)", y = NULL) +
+  pub_theme +
+  theme(axis.text = element_text(size = 7),
+        axis.title = element_text(size = 8),
+        panel.grid = element_blank(),
+        plot.margin = margin(2, 12, 1, 2))
+
+myb_file <- file.path("../../results/by-date", today, "myb_cluster_linanthus.pdf")
+dir.create(dirname(myb_file), showWarnings = FALSE, recursive = TRUE)
+
+draw_myb <- function() {
+  grid.newpage()
+  pushViewport(viewport(layout = grid.layout(
+    2, 1, heights = unit(c(0.34, 0.66), "npc"))))
+  print(p_myb_track,  vp = viewport(layout.pos.row = 1))
+  print(p_myb_models, vp = viewport(layout.pos.row = 2))
+  popViewport()
+}
+
+cairo_pdf(myb_file, width = 184 / 25.4, height = 100 / 25.4, bg = "white")
+draw_myb()
+invisible(dev.off())
+png(sub("\\.pdf$", ".png", myb_file), width = 184, height = 100,
+    units = "mm", res = 600, bg = "white")
+draw_myb()
+invisible(dev.off())
+cat("wrote", myb_file, "\n")
+```

@@ -1,0 +1,7 @@
+name: featurecounts
+channels:
+  - bioconda
+  - conda-forge
+dependencies:
+  - subread=2.1.1
+  - seqkit=2.13.0

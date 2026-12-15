@@ -1,4 +1,6 @@
 import pandas as pd
+import csv
+import io
 
 configfile: "../config/config.yaml"
 
@@ -9,10 +11,296 @@ samples_by_group = {
     for g in groups
 }
 sample_ids = [str(s["sample_id"]) for s in samples]
+w_sample_ids = [str(s["sample_id"]) for s in samples if s["group"] == "W"]
+p_sample_ids = [
+    str(s["sample_id"]) for s in samples if s["group"] in config["kmate_groups"]
+]
 cram_paths = dict(zip(sample_ids, [s["cram_path"] for s in samples]))
+sample_sizes = dict(zip(sample_ids, [s["sample_size"] for s in samples]))
+ref_names = list(config["bwa_refs"].keys())
+ref_pairs = [(q, t) for q in ref_names for t in ref_names if q != t]
+panther_species = list(config["panther_input_fastas"].keys())
+braker_genomes = config["braker_genomes"]
+braker_refs = list(config["braker_genomes"].keys())
+
+# grenedalf pooled diversity: one merged sample summing the listed
+# sample IDs (see config: grenedalf_pooled_diversity_*). Empty or absent
+# ID list disables the branch.
+pooled_diversity_name = config.get("grenedalf_pooled_diversity_name", "pooled")
+pooled_ids = [str(i) for i in (config.get("grenedalf_pooled_diversity_ids") or [])]
+if pooled_ids:
+    missing = set(pooled_ids) - set(sample_ids)
+    if missing:
+        raise ValueError(
+            "grenedalf_pooled_diversity_ids contains sample IDs absent from "
+            f"samples.tsv: {sorted(missing)}"
+        )
+
+# Per-rule pooled diversity outputs (empty list when disabled).
+pooled_diversity_inputs = []
+if pooled_ids:
+    pooled_diversity_inputs = [
+        expand(
+            "results/vg/{variant}_vs_{backbone}/diversity_pooled/{pool}/{site}/grenedalf_results_pooled_w{wlen}_s{sstep}_diversity.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            pool=[pooled_diversity_name],
+            wlen=[config["grenedalf_window_width"]],
+            sstep=[config["grenedalf_window_interval_stride"]],
+            site=["cds", "four", "zero"],
+        )
+    ]
+
+# pool_sizes.csv is consumed by every grenedalf rule. Write it only when the
+# content changes: rewriting it on every parse gives it a fresh mtime, and
+# under `--rerun-triggers mtime` that marks the entire grenedalf branch stale
+# on every invocation (backdating the file does not help, the next parse
+# overwrites it). Content-triggered writes keep the mtime honest, so a real
+# pool-size change still reruns the diversity steps.
+_sizes_buf = io.StringIO()
+_sizes_writer = csv.writer(_sizes_buf, lineterminator="\n")
+for key, value in sample_sizes.items():
+    _sizes_writer.writerow([key, value])
+_sizes_text = _sizes_buf.getvalue()
+try:
+    # newline="" keeps the on-disk bytes comparable to the generated text
+    with open("pool_sizes.csv", encoding="utf-8", newline="") as _fh:
+        _sizes_current = _fh.read()
+except FileNotFoundError:
+    _sizes_current = None
+# compare line-ending-insensitively: files written by older versions of this
+# block carry \r\n, and a byte difference would force one unnecessary rewrite
+# (and therefore one full rerun of the grenedalf branch) on the first run
+if _sizes_current is not None:
+    _sizes_current = _sizes_current.replace("\r\n", "\n")
+if _sizes_current != _sizes_text:
+    with open("pool_sizes.csv", "w", newline="", encoding="utf-8") as _fh:
+        _fh.write(_sizes_text)
+
+wildcard_constraints:
+    # kmate per-chrom tables are {ID}_{chrom}_af.tsv with ID the pool number;
+    # without this, scaffold names containing underscores let {ID} absorb
+    # part of {chrom} and re-expansion recurses (PeriodicWildcardError).
+    ID="[0-9]+",
+    group="[PW]",
+    acc="SRR[0-9]+",
+    # grenedalf interval window naming (see vg_diversity.smk); note
+    # {s}/{t} are taken by sourmash_mutation_rate, so these can't be w/s
+    wlen="[0-9]+",
+    sstep="[0-9]+",
+    # grenedalf pooled-diversity merged-sample tag
+    pool="[a-zA-Z0-9_]+",
+    # tubemap chunk tag: sanitized "chrom:start-end" region (see tubemap.smk)
+    region="[A-Za-z0-9_.-]+",
+    # msmc2 mask label and parameter-set label (see config["msmc2_masks"],
+    # config["msmc2_psets"]); both appear as path segments
+    mask="|".join(config["msmc2_masks"]),
+    # msmc2 bootstrap replicate label (reps/rep_{rep})
+    rep="[0-9]+",
+    pset="|".join(config["msmc2_psets"].keys()),
 
 rule all:
     input:
-        expand("results/assembly/{group}_assembly.fasta", group=groups)
+        expand("results/bwa/{ref_name}/{group}.bam.bai", group=groups, ref_name=ref_names),
+        expand("results/bwa/{ref_name}/{group}.bed", group=groups, ref_name=ref_names),
+        expand("results/minimap2/{query}_vs_{target}.paf", zip, query=[p[0] for p in ref_pairs], target=[p[1] for p in ref_pairs])
+
+rule panther_all:
+    input:
+        expand("results/panther/{species}/full_table.txt", species=panther_species)
+        #expand("results/panther/{species}/hmmsearch/batch_{batch}.tblout",
+        #       species=panther_species,
+        #       batch=range(1, config["panther_batches"] + 1))
+
+rule orthofinder_all:
+    input:
+        directory("results/orthofinder/proteomes/OrthoFinder")
+
+rule featurecounts_all:
+    input:
+        expand("results/featurecounts/{species}_expressed_genes.txt",
+               species=panther_species),
+
+rule degenotate_all:
+    input:
+        expand("results/degenotate/{species}/degeneracy-all-sites.bed",
+               species=panther_species)
+
+rule dnds_all:
+    input:
+        "results/dnds/yn_results.txt"
+
+rule braker_all:
+    input:
+        #expand("results/braker/{variant}_vs_{backbone}.paf", variant=config["minimap2_braker"]["variant"], backbone=config["minimap2_braker"]["backbone"]),
+        expand("results/braker/{ref}/braker.gtf", ref=braker_refs),
+        expand("results/braker/{ref}/braker.gff3", ref=braker_refs),
+        expand("results/braker/{ref}/braker.aa", ref=braker_refs),
+        expand("results/braker/{ref}/braker.codingseq", ref=braker_refs),
+        expand("results/braker/{ref}/braker_expressed.gff3", ref=braker_refs),
+        expand("results/braker/{ref}/braker_expressed.faa", ref=braker_refs)
 
 include: "rules/kmc.smk"
+include: "rules/panther.smk"
+include: "rules/orthofinder.smk"
+include: "rules/featurecounts.smk"
+include: "rules/degenotate.smk"
+include: "rules/vg_diversity.smk"
+include: "rules/dnds.smk"
+include: "rules/sourmash.smk"
+include: "rules/msmc2.smk"
+include: "rules/msmc2_bootstrap.smk"
+include: "rules/svim.smk"
+include: "rules/braker.smk"
+include: "rules/freqk.smk"
+include: "rules/anchorwave_pair.smk"
+include: "rules/vigs.smk"
+include: "rules/mcscanx.smk"
+include: "rules/kmate.smk"
+include: "rules/cds_windows.smk"
+include: "rules/ldx.smk"
+include: "rules/busco.smk"
+include: "rules/tubemap.smk"
+include: "rules/mk.smk"
+
+rule vigs_all:
+    # mummer table per target, plus the extracted candidate windows with their
+    # re-verification, seqkit stats and homopolymer tables
+    input:
+        expand("results/vigs/mummer_stretches_{k}_{target}.tsv", k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/mummer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/stats_{k}_{target}.txt",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/homopolymer_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"]),
+        expand("results/vigs/structure_{k}_{target}.tsv",k=config["vigs_k"], target=config["VIGS_TARGET_TRANSCRIPTS"])
+
+rule mcscanx_all:
+    input:
+        "results/mcscanx/collinearity/leptosiphon_all.collinearity",
+        "results/mcscanx/collinearity/leptosiphon_all.tandem"
+
+rule anchorwave_pair_all:
+    input:
+        "results/anchorwave/pair/maf",
+        "results/anchorwave/pair/f.maf"
+
+rule freqk_all:
+    input:
+        expand("results/freqk/{variant}_vs_{backbone}/{ID}_calls.txt",
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]],
+               ID=sample_ids)
+
+rule kmate_all:
+    input:
+        expand("results/kmate/{variant}_vs_{backbone}/{ID}_af.tsv",
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]],
+               ID=p_sample_ids)
+
+rule vg_diversity_all:
+    input:
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/grenedalf_results_frequency_filtered.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            ID=sample_ids,
+            site=["cds"]),
+        # interval windows embed width and stride in the filenames so
+        # changing the config keys produces new, unambiguous outputs
+        expand("results/vg/{variant}_vs_{backbone}/fst/{site}/grenedalf_results_interval_w{wlen}_s{sstep}_fst.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            wlen=[config["grenedalf_window_width"]],
+            sstep=[config["grenedalf_window_interval_stride"]],
+            site=["cds", "four", "zero"]),
+        expand("results/vg/{variant}_vs_{backbone}/fst/{site}/grenedalf_results_genome_fst.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            site=["cds", "four", "zero"]),
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_interval_w{wlen}_s{sstep}_diversity.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            wlen=[config["grenedalf_window_width"]],
+            sstep=[config["grenedalf_window_interval_stride"]],
+            ID=sample_ids,
+            site=["cds", "four", "zero"]),
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_genome_diversity.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            ID=sample_ids,
+            site=["cds", "four", "zero"]),
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/{ID}.mpileup",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            ID=sample_ids),
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/idxstats.txt",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            ID=sample_ids),
+        expand(f"results/vg/{{variant}}_vs_{{backbone}}/{{ID}}/depth_bins_{grenedalf_depth_bin}bp.tsv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            ID=sample_ids),
+        *pooled_diversity_inputs
+
+rule sourmash_all:
+    input:
+        "results/sourmash/mutation_rate_{s}_vs_{t}.txt".format(
+            s=config["sourmash_s"], t=config["sourmash_t"]),
+        expand("results/sourmash/{fasta}.sig", fasta=config["sourmash_fastas"].keys())
+
+rule msmc2_all:
+    input:
+        expand("results/msmc2/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.final.txt",
+               mask=config["msmc2_masks"],
+               pset=list(config["msmc2_psets"]),
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]])
+
+rule msmc2_bootstrap_all:
+    input:
+        expand("results/msmc2/bootstrap/{mask}/{pset}/{variant}_vs_{backbone}/msmc2.bootstrap.txt",
+               mask=config["msmc2_masks"],
+               pset=list(config["msmc2_psets"]),
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]])
+
+rule svim_all:
+    input:
+        expand("results/svim/{variant}_vs_{backbone}/variants.norm.vcf.gz",
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]]),
+        expand("results/svim/{variant}_vs_{backbone}/variants.norm.vcf.gz.tbi",
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]])
+
+rule cds_windows_all:
+    input:
+        expand("results/cds_windows/cds_windows_w{wlen}.bed",
+               wlen=config["cds_windows_sizes"])
+
+rule ldx_all:
+    input:
+        expand("results/ldx/{variant}_vs_{backbone}/{ID}.ldx_pairs.tsv",
+               variant=[config["vg_ref_variant"]],
+               backbone=[config["vg_ref_backbone"]],
+               ID=sample_ids)
+
+rule busco_all:
+    input:
+        expand(busco_summary_txt, ref=braker_refs),
+        expand(busco_genome_summary_txt, ref=braker_refs)
+
+rule vg_tubemap_all:
+    input:
+        expand(
+            "results/tubemap/{variant}_vs_{backbone}/{region}/tube_map.svg",
+            variant=[config["tubemap_variant"]],
+            backbone=[config["tubemap_backbone"]],
+            region=list(tubemap_parse_regions()))
+
+rule mk_all:
+    input:
+        "results/mk/divergence.tsv",
+        "results/mk/dnds.tsv",
+        expand("results/mk/mk_stats_{ID}.tsv", ID=sample_ids),
+        "results/mk/mk_stats_pooled.tsv"

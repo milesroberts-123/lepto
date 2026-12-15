@@ -1,0 +1,20 @@
+name: kmate
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  # kmate 0.1.6 is PyPI-only until bioconda/bioconda-recipes#73129 merges.
+  # 0.1.4+ removed the per-k-mer dna_jellyfish queries against the hash
+  # memory-mapped on Lustre; 0.1.6 parallelises stage 4 (--workers) and
+  # counts only panel k-mers in build-kmer-db (--kmer-pa-prefix).
+  # python=3.10: dna_jellyfish is a py3.10 C extension; newer pythons fail
+  # at import.
+  - python=3.10
+  # the python package shells out to the jellyfish CLI in stage 3; the
+  # bioconda kmate recipe pulled it in as a dependency, a pip install does not.
+  # The bioconda package is kmer-jellyfish (plain `jellyfish` is the unrelated
+  # PyPI bindings), and it provides the `jellyfish` binary.
+  - kmer-jellyfish=2.3.1
+  - pip
+  - pip:
+      - kmate==0.1.6

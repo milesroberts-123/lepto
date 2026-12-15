@@ -1,0 +1,7 @@
+name: vg
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - vg=1.73.0
+  - samtools=1.24
