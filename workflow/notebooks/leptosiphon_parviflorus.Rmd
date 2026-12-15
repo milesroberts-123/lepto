@@ -3361,10 +3361,16 @@ tint_icon <- function(img, col) {
 }
 expr_key <- unique(expr_long[, .(lab, tissue, color)])
 expr_key <- expr_key[match(levels(expr_long$lab), lab)]
-expr_icons <- lapply(seq_len(nrow(expr_key)), function(i) {
-  img <- if (expr_key$tissue[i] == "Bud") icon_bud else icon_leaf
-  tint_icon(img, if (expr_key$color[i] == "P") col_pink else "grey45")
+## one icon per contiguous group (pink bud, white bud, pink leaf, white leaf)
+grp <- rle(paste(expr_key$tissue, expr_key$color))
+grp_end <- cumsum(grp$lengths)
+grp_start <- c(1, head(grp_end, -1) + 1)
+expr_icons <- lapply(seq_along(grp$values), function(g) {
+  key <- expr_key[grp_start[g]]
+  img <- if (key$tissue == "Bud") icon_bud else icon_leaf
+  tint_icon(img, if (key$color == "P") col_pink else "grey45")
 })
+expr_icon_at <- (grp_start + grp_end) / 2 / nrow(expr_key)
 
 draw_part_icons <- function(icons) {
   ## ggplot's panel viewports are not named in this drawing path, so the panel
@@ -3376,9 +3382,9 @@ draw_part_icons <- function(icons) {
                         just = c("left", "bottom"), clip = "off"))
   for (i in seq_len(n)) {
     img <- icons[[i]]
-    h <- 2.8
+    h <- 3.4
     w <- h * dim(img)[2] / dim(img)[1]
-    grid.raster(img, x = unit((i - 0.5) / n, "npc"), y = unit(0.5, "npc"),
+    grid.raster(img, x = unit(expr_icon_at[i], "npc"), y = unit(0.5, "npc"),
                 width = unit(w, "mm"), height = unit(h, "mm"),
                 interpolate = TRUE)
   }
