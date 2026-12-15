@@ -3529,10 +3529,11 @@ pi_df <- pi_df %>%
 
 ## colourbar grob pulled from a donor plot with the same fill scale, so the
 ## legends can be drawn inside the empty half of each triangular heatmap
-bar_grob <- function(name, palette, direction = 1) {
-  d <- data.frame(x = 1, y = seq(0, 1, length.out = 50))
+bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
+  d <- data.frame(x = 1, y = seq(limits[1], limits[2], length.out = 50))
   g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
-    scale_fill_scico(palette = palette, name = name, direction = direction) +
+    scale_fill_scico(palette = palette, name = name, direction = direction,
+                     limits = limits) +
     theme_void() +
     theme(legend.position = "right", legend.direction = "vertical",
           legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
@@ -3567,8 +3568,9 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
                      labels = pool_lab, expand = expansion(add = 0.35),
                      position = "right") +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("\u03c04", "bilbao", direction = -1),
-                    xmin = 6.9, xmax = 8.1, ymin = 6.1, ymax = 7.9) +
+  annotation_custom(bar_grob("\u03c04", "bilbao", direction = -1,
+                   limits = range(pi_df$pi, na.rm = TRUE)),
+                    xmin = 6.9, xmax = 8.1, ymin = 5.9, ymax = 7.5) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
@@ -3608,8 +3610,9 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
   scale_y_continuous(breaks = rev(seq_along(pool_lab)),
                      labels = pool_lab, expand = expansion(add = 0.35)) +
   labs(subtitle = NULL) +
-  annotation_custom(bar_grob("Fst", "davos", direction = -1),
-                    xmin = 0.9, xmax = 2.1, ymin = 6.1, ymax = 7.9) +
+  annotation_custom(bar_grob("Fst", "davos", direction = -1,
+                   limits = range(fst_df$Fst, na.rm = TRUE)),
+                    xmin = 0.9, xmax = 2.1, ymin = 5.9, ymax = 7.5) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
