@@ -3287,9 +3287,9 @@ draw_tree_panel <- function() {
         segments(xk, ty[hap2_i], xk - xl * 0.035, ty[hap2_i], lwd = 0.6, xpd = NA)
         ## rotated so the label runs along the brace instead of across the
         ## neighbouring rows
-        text(xk + xl * 0.055, (ty[i] + ty[hap2_i]) / 2,
+        text(xk + xl * 0.06, (ty[i] + ty[hap2_i]) / 2,
              sprintf("dS %.3f", ds_show$ds[k]), srt = 90,
-             adj = c(0.5, 0.5), cex = 0.36, xpd = NA, col = "grey20")
+             adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
       }
 
     }
