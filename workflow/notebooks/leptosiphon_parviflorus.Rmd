@@ -3522,6 +3522,20 @@ pi_df <- pi_df %>%
          yi = length(pool_lab) + 1 - r_i)
 
 pi_cut <- stats::quantile(pi_df$pi, 0.55, na.rm = TRUE)
+## colourbar grob pulled from a donor plot with the same fill scale, so the
+## legends can be drawn inside the empty half of each triangular heatmap
+bar_grob <- function(name, low, high) {
+  d <- data.frame(x = 1, y = seq(0, 1, length.out = 50))
+  g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
+    scale_fill_gradient(low = low, high = high, name = name) +
+    theme_void() +
+    theme(legend.position = "right", legend.direction = "vertical",
+          legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
+          legend.title = element_text(size = 6),
+          legend.text = element_text(size = 5.5))
+  gtable::gtable_filter(ggplotGrob(g), "guide-box")
+}
+
 p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
   geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
   geom_text(aes(label = sprintf("%.3f", pi),
@@ -3542,20 +3556,6 @@ p_b <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
         legend.position = "none",
         plot.margin = margin(1, 1, 1, 1, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
-
-## colourbar grob pulled from a donor plot with the same fill scale, so the
-## legends can be drawn inside the empty half of each triangular heatmap
-bar_grob <- function(name, low, high) {
-  d <- data.frame(x = 1, y = seq(0, 1, length.out = 50))
-  g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
-    scale_fill_gradient(low = low, high = high, name = name) +
-    theme_void() +
-    theme(legend.position = "right", legend.direction = "vertical",
-          legend.key.height = unit(7, "mm"), legend.key.width = unit(1.8, "mm"),
-          legend.title = element_text(size = 6),
-          legend.text = element_text(size = 5.5))
-  gtable::gtable_filter(ggplotGrob(g), "guide-box")
-}
 
 ## ---- C: Fst heatmap -----------------------------------------------------
 
