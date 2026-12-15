@@ -3294,9 +3294,13 @@ draw_tree_panel <- function() {
         text(xk + xl * 0.05, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
              srt = 90, adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
       }
-      ## one label for the whole brace block
-      text(xl * 1.85, min(ty[c(pr$ia, pr$ib)]) - 0.9, "dS",
-           adj = c(0, 0.5), cex = 0.45, xpd = NA, col = "grey20")
+      ## one label for the whole brace block, placed a fixed npc distance
+      ## above the topmost tip so it does not depend on the y-axis direction
+      y_top <- max(ty[c(pr$ia, pr$ib)])
+      y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
+                          "npc", "user")
+      text(xl * 2.19, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.45,
+           xpd = NA, col = "grey20")
     }
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
@@ -3335,11 +3339,19 @@ expr_long[, tpm := as.numeric(tpm)]
 expr_long[, lg := log2(tpm + 1)]
 expr_long[, lab := paste0(sub("^LP", "", library), " ", color, "\n", tissue)]
 expr_long[, lab := factor(lab, levels = unique(lab[order(tissue, color, library)]))]
+## the four MYB copies inside the pink-specific k-mer block versus the two
+## flanking copies that sit outside it
+expr_long[, region := factor(
+  ifelse(gene %in% c("g166507", "g166636", "g166640", "g166644"),
+         "in pink-specific k-mer region", "outside region"),
+  levels = c("outside region", "in pink-specific k-mer region"))]
 lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", col_pink, "grey40"))])
 lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
 
 p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   geom_tile(colour = "white", linewidth = 0.2) +
+  facet_grid(region ~ ., scales = "free_y", space = "free_y",
+             labeller = label_wrap_gen(width = 18)) +
   scale_fill_gradient(low = "white", high = "grey20", name = "log2(TPM+1)") +
   labs(x = NULL, y = NULL,
        subtitle = "Expression of all MYBs in or near candidate locus") +
@@ -3354,7 +3366,9 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         legend.title = element_text(size = 6),
         legend.text = element_text(size = 6),
         plot.margin = margin(1, 1, 6, 1, "mm"),
-        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95),
+        strip.text = element_text(size = 5.5, colour = "grey20"),
+        panel.spacing.y = unit(1.2, "mm"))
 
 ## ---- assembly -----------------------------------------------------------
 
