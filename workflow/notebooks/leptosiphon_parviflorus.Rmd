@@ -3037,10 +3037,10 @@ p_a <- ggplot() +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0)) +
   coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
-  ## the track name sits above the line, left-aligned over the empty flank;
-  ## as an axis title it collided with the tick labels in the narrow panel
-  annotate("text", x = zoom[1] + diff(zoom) * 0.055, y = 0.54,
-           label = "pink haplotype scaffold 25 (Mb)", hjust = 0, size = 2.8) +
+  ## the track name sits centred above the axis; as an axis title it collided
+  ## with the tick labels in the narrow panel
+  annotate("text", x = mean(zoom), y = 0.54,
+           label = "pink haplotype scaffold 25 (Mb)", hjust = 0.5, size = 2.8) +
   labs(x = NULL, y = NULL) +
   theme_void(base_size = 7) +
   theme(axis.text.x = element_text(size = 7),
