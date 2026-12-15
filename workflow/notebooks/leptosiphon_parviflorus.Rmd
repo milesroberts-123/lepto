@@ -3706,10 +3706,10 @@ if (!file.exists(msmc_f)) {
     geom_step(colour = col_pink, linewidth = 0.45) +
     ## the youngest-interval dip is not a demographic signal: label it so the
     ## trace is not read as a recent bottleneck
-    annotate("segment", x = 3.0e4, xend = 2.15e4, y = 5.2e5, yend = 2.9e5,
+    annotate("segment", x = 1.25e4, xend = 1.6e4, y = 4.3e5, yend = 2.75e5,
              colour = "grey45", linewidth = 0.25,
              arrow = arrow(length = unit(1.3, "mm"), type = "closed")) +
-    annotate("text", x = 3.3e4, y = 5.6e5, label = "known MSMC2 artifact",
+    annotate("text", x = 9.0e3, y = 4.6e5, label = "known MSMC2 artifact",
              size = 2.7, colour = "grey25", hjust = 0, vjust = 0) +
     scale_x_log10() + scale_y_log10() +
     labs(x = "years ago", y = "Ne") +
