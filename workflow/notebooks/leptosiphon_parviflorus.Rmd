@@ -2971,6 +2971,10 @@ pbed <- fread("../results/bwa/hap1/P.bed", header = FALSE)
 setnames(pbed, c("scaffold", "start", "end"))
 pbed[, scaf_num := as.integer(sub("^scaffold_", "", scaffold))]
 pbed25 <- pbed[scaf_num == 25]
+## extent of the pink-specific k-mer region on scaffold_25, shared by panels A
+## and B as the dashed boundary rules
+kmer_lo <- min(pbed25$start)
+kmer_hi <- max(pbed25$end)
 
 ## scaffold_25 length from the fai when available
 fai_path <- "../../resources/reference/hap1.fasta.fai"
@@ -3012,6 +3016,9 @@ gff_loci_win[, lab_y := fifelse(idx == 4, 0.44, 0.30)]
 gff_loci_win[, pt_y := lab_y - 0.14]
 
 p_a <- ggplot() +
+  ## region edges, same dashed pink rules as panel B
+  geom_vline(xintercept = c(kmer_lo, kmer_hi),
+             colour = col_pink, linetype = 2, linewidth = 0.35) +
   geom_segment(aes(x = zoom[1], xend = zoom[2], y = 0, yend = 0),
                linewidth = 0.4, colour = "grey80") +
   geom_segment(data = pbed25,
@@ -3156,9 +3163,6 @@ scan_long[, metric := factor(metric,
   levels = c("pi4", "ratio", "tajD", "Fst"),
   ## zero-fold / four-fold pi is the degeneracy proxy for piN / piS
   labels = c("pi[4]", "pi[N]/pi[S]", "\"Tajima's D\"", "Fst~(1~vs~2)"))]
-
-kmer_lo <- min(pbed25$start)
-kmer_hi <- max(pbed25$end)
 
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
   geom_vline(xintercept = c(kmer_lo, kmer_hi),
