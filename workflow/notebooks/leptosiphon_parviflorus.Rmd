@@ -3513,7 +3513,7 @@ draw_figure <- function() {
   ## as much as an inset does
   pushViewport(viewport(layout = grid.layout(
     4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
-    widths = unit(c(0.150, 0.022, 0.175, 0.025, 0.245, 0.018, 0.365), "npc"))))
+    widths = unit(c(0.145, 0.020, 0.170, 0.023, 0.230, 0.017, 0.395), "npc"))))
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   ## track name centred over panel A, drawn in the cell so the y-scale of the
@@ -3538,9 +3538,9 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.172, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.372, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("E", unit(0.635, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.165, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.358, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("E", unit(0.605, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
 }
