@@ -3352,7 +3352,7 @@ draw_tree_panel <- function() {
     if (all(!is.na(bi))) {
       x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
       rect(x0 - xl * 0.03, min(ty[bi]) - 0.32,
-           xl * 1.80, max(ty[bi]) + 0.32,
+           xl * 1.74, max(ty[bi]) + 0.32,
            border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
     }
     ## dS for every pair of the four genes shown, as a brace between the two
@@ -3373,7 +3373,7 @@ draw_tree_panel <- function() {
         ## starts clear of them
         ## braces start just past the longest tip label; 0.19 x depth is
         ## ≈3.6 mm here, comfortably above the 6 pt line height
-        xk <- xl * (1.86 + 0.160 * (k - 1))
+        xk <- xl * (1.80 + 0.170 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3385,16 +3385,19 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.26, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.23, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
+    ## scale bar sits top right: the foot of the tree is taken by the last
+    ## tip label and the legend occupies the top left
     sb <- signif(xl / 4, 1)
-    sb_y <- 0.55
-    segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
-    text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
+    sb_x <- xl * 1.60
+    sb_y <- Ntip(tr) + 0.25
+    segments(sb_x, sb_y, sb_x + sb, sb_y, lwd = 0.7, xpd = NA)
+    text(sb_x + sb + xl * 0.05, sb_y, labels = sprintf("%s substitutions/site", sb),
          cex = 0.50, adj = c(0, 0.5), xpd = NA)
     ## legend drawn by hand: legend() cannot space four labels inside a
     ## panel this narrow without the columns colliding
@@ -3570,7 +3573,7 @@ draw_figure <- function() {
     4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
     ## B and C keep the width their axis text needs; ~3.7 mm gutters and the
     ## tree column supply the separation
-    widths = unit(c(0.122, 0.030, 0.152, 0.030, 0.204, 0.030, 0.432), "npc"))))
+    widths = unit(c(0.118, 0.023, 0.146, 0.023, 0.235, 0.023, 0.432), "npc"))))
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   ## track name centred over panel A, drawn in the cell so the y-scale of the
@@ -3595,8 +3598,8 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.152, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.334, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.141, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.310, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("E", unit(0.568, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
