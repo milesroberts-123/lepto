@@ -3343,7 +3343,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 3.55), y.lim = c(0.1, Ntip(tr) + 1.0))
+         x.lim = c(0, xl * 2.90), y.lim = c(0.1, Ntip(tr) + 1.0))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3361,9 +3361,9 @@ draw_tree_panel <- function() {
         i <- pr$ia[k]; j <- pr$ib[k]
         ## the longest tip labels reach past 2.0 x depth, so the brace block
         ## starts clear of them
-        ## 0.19 x depth ≈ 2.1 mm between braces, the minimum that keeps the
-        ## rotated 6 pt values from touching
-        xk <- xl * (2.30 + 0.190 * (k - 1))
+        ## braces start just past the longest tip label; 0.19 x depth is
+        ## ≈3.6 mm here, comfortably above the 6 pt line height
+        xk <- xl * (1.70 + 0.190 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3375,7 +3375,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.87, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.17, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3400,7 +3400,7 @@ draw_tree_panel <- function() {
     ## single column parked on the right, below the dS brace block: that frees
     ## the headroom so the tree itself can stretch vertically. Rows are 0.70
     ## units ≈ 2.2 mm apart, the line height of 6 pt text.
-    lg_x <- xl * 2.45
+    lg_x <- xl * 2.00
     ## the dS braces only span the four MYB tips (y ≈ 1-6), so the right-hand
     ## column is free from y ≈ 9 upward
     lg_y <- c(12.0, 11.3, 10.6, 9.9)
