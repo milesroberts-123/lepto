@@ -3176,13 +3176,13 @@ p_dot <- if (is.null(dot_df)) {
     ## 11.7 Mb (repeat-level matches, 2.3 Mb of 15.7 Mb total)
     coord_cartesian(xlim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
     labs(x = "hap2 scaffold 2 (Mb)", y = "hap1 scaffold 25 (Mb)",
-         subtitle = sprintf("blocks \u2265 1 kb, MAPQ \u2265 1\nview %.0f\u2013%.0f Mb",
+         subtitle = sprintf("\u2265 1 kb, MAPQ \u2265 1\n%.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
     theme(axis.text = element_text(size = 5),
           axis.title.x = element_text(size = 6),
           axis.title.y = element_text(size = 5, angle = 90),
-          plot.subtitle = element_text(size = 5.5, hjust = 0, lineheight = 0.95),
+          plot.subtitle = element_text(size = 5, hjust = 0, lineheight = 0.95),
           plot.margin = margin(1, 1, 1, 1, "mm"))
 }
 
@@ -3335,7 +3335,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 2.85), y.lim = c(0.1, Ntip(tr) + 2.4))
+         x.lim = c(0, xl * 2.95), y.lim = c(0.1, Ntip(tr) + 2.4))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3351,7 +3351,7 @@ draw_tree_panel <- function() {
       setorder(pr, -span, ia)
       for (k in seq_len(nrow(pr))) {
         i <- pr$ia[k]; j <- pr$ib[k]
-        xk <- xl * (1.95 + 0.135 * (k - 1))
+        xk <- xl * (2.05 + 0.135 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3363,7 +3363,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.29, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.45,
+      text(xl * 2.39, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.45,
            xpd = NA, col = "grey20")
     }
 
@@ -3541,9 +3541,9 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.160, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.350, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("E", unit(0.610, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.172, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.360, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("E", unit(0.615, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
 }
