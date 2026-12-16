@@ -3184,7 +3184,9 @@ p_dot <- if (is.null(dot_df)) {
           axis.title.x = element_text(size = 8),
           axis.title.y = element_text(size = 8, angle = 90),
           plot.subtitle = element_text(size = 6, hjust = 0, lineheight = 0.95),
-          plot.margin = margin(1, 1, 1, 1, "mm"))
+          ## 4 mm on the left: the rotated 8 pt y title needs the room and was
+          ## being clipped by the page edge
+          plot.margin = margin(1, 1, 1, 4, "mm"))
 }
 
 ## ---- C: selection scans, pool 1 vs pool 2 -------------------------------
@@ -3352,7 +3354,7 @@ draw_tree_panel <- function() {
     if (all(!is.na(bi))) {
       x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
       rect(x0 - xl * 0.03, min(ty[bi]) - 0.32,
-           xl * 1.74, max(ty[bi]) + 0.32,
+           xl * 1.78, max(ty[bi]) + 0.32,
            border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
     }
     ## dS for every pair of the four genes shown, as a brace between the two
@@ -3373,7 +3375,7 @@ draw_tree_panel <- function() {
         ## starts clear of them
         ## braces start just past the longest tip label; 0.19 x depth is
         ## ≈3.6 mm here, comfortably above the 6 pt line height
-        xk <- xl * (1.80 + 0.170 * (k - 1))
+        xk <- xl * (1.84 + 0.160 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3385,7 +3387,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.23, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.25, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3395,7 +3397,7 @@ draw_tree_panel <- function() {
     ## tip label and the legend occupies the top left
     sb <- signif(xl / 4, 1)
     sb_x <- xl * 1.60
-    sb_y <- Ntip(tr) + 0.25
+    sb_y <- Ntip(tr) + 0.95
     segments(sb_x, sb_y, sb_x + sb, sb_y, lwd = 0.7, xpd = NA)
     text(sb_x + sb + xl * 0.05, sb_y, labels = sprintf("%s substitutions/site", sb),
          cex = 0.50, adj = c(0, 0.5), xpd = NA)
