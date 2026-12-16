@@ -3748,7 +3748,11 @@ if (!file.exists(msmc_f)) {
         labels = c(bootstrap = sprintf("95%% CI (%d bootstraps)", d_n)))
   }
 
+  ## Ne implied by the genome-wide diversity (pi ~ 0.041): pi / (2 mu)
+  ne_from_pi <- 0.041 / (2 * mu_msmc)
+
   p_d_msmc <- p_d_msmc +
+    geom_hline(yintercept = ne_from_pi, colour = "black", linewidth = 0.3) +
     geom_step(colour = col_pink, linewidth = 0.45) +
     ## the youngest-interval dip is not a demographic signal: label it so the
     ## trace is not read as a recent bottleneck
