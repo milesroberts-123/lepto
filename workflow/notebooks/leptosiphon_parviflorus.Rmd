@@ -3353,8 +3353,10 @@ draw_tree_panel <- function() {
     bi <- match(box_tips, tr$tip.label)
     if (all(!is.na(bi))) {
       x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
+      ## closes just past the tip symbols: enclosing the labels as well puts
+      ## the frame on top of them at this panel width
       rect(x0 - xl * 0.03, min(ty[bi]) - 0.32,
-           xl * 1.78, max(ty[bi]) + 0.32,
+           xl * 1.30, max(ty[bi]) + 0.32,
            border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
     }
     ## dS for every pair of the four genes shown, as a brace between the two
