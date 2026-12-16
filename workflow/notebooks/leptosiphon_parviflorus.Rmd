@@ -3521,15 +3521,17 @@ draw_figure <- function() {
             gp = gpar(fontsize = 5.6, col = "black"))
   popViewport()
   print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:4))
-  print(p_dot,    vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
-  print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 2))
-  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
-  ## inset from the left edge: the scale bar and the scans panel were crowding
-  ## each other at the column boundary
-  pushViewport(viewport(x = unit(3, "mm"), width = unit(1, "npc") - unit(3, "mm"),
-                        just = "left"))
-  draw_tree_panel()
-  popViewport(2)
+  ## the three left panels are padded inside their cells rather than narrowing
+  ## the columns: at these widths the gaps, not the plot area, were the problem
+  panel_cell <- function(col, left = 0, right = 0) {
+    pushViewport(viewport(layout.pos.row = 4, layout.pos.col = col))
+    pushViewport(viewport(x = unit(left, "mm"),
+                          width = unit(1, "npc") - unit(left + right, "mm"),
+                          just = "left"))
+  }
+  panel_cell(1, right = 2.5); print(p_dot, newpage = FALSE);  popViewport(2)
+  panel_cell(2, right = 3.5); print(p_scan, newpage = FALSE); popViewport(2)
+  panel_cell(3, left = 3, right = 2); draw_tree_panel();      popViewport(2)
   ## print.gtable does not forward vp, so the viewport is pushed explicitly
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 4))
   grid.draw(p_expr_icons)
