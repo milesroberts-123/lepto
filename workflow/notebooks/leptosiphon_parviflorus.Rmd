@@ -3184,9 +3184,10 @@ p_dot <- if (is.null(dot_df)) {
           axis.title.x = element_text(size = 8),
           axis.title.y = element_text(size = 8, angle = 90),
           plot.subtitle = element_text(size = 6, hjust = 0, lineheight = 0.95),
-          ## 4 mm on the left: the rotated 8 pt y title needs the room and was
-          ## being clipped by the page edge
-          plot.margin = margin(1, 1, 1, 4, "mm"))
+          ## 1 mm on the left: a 4 mm margin only shrank the panel and jammed
+          ## the 250/260/270 ticks; the figure-level page margin keeps the
+          ## rotated title on the page
+          plot.margin = margin(1, 1, 1, 1, "mm"))
 }
 
 ## ---- C: selection scans, pool 1 vs pool 2 -------------------------------
