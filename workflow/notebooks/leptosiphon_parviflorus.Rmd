@@ -3397,13 +3397,13 @@ draw_tree_panel <- function() {
                 linanthus = "L. parryae",
                 hap2 = "L. parviflorus (white)",
                 hap1 = "L. parviflorus (pink)")
-    ## two columns, two rows: 0.70 units apart ≈ 2.2 mm, the line height of
-    ## 6 pt text, so the rows stop overlapping
-    lg_x <- c(0, xl * 1.65)
-    lg_y <- c(Ntip(tr) + 2.05, Ntip(tr) + 1.35)
+    ## single column parked in the free space above the tree and to the right
+    ## of the root; 0.70 units ≈ 2.2 mm, the line height of 6 pt text
+    lg_x <- xl * 1.50
+    lg_y <- Ntip(tr) + c(2.30, 1.60, 0.90, 0.20)
     for (i in seq_along(lg)) {
-      xi <- lg_x[(i - 1) %% 2 + 1]
-      yi <- lg_y[(i - 1) %/% 2 + 1]
+      xi <- lg_x
+      yi <- lg_y[i]
       points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
              bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
       text(xi + xl * 0.07, yi, unname(lg_lab[lg[i]]), adj = c(0, 0.5), cex = 0.52,
