@@ -3166,6 +3166,9 @@ p_dot <- if (is.null(dot_df)) {
                        expand = c(0, 0)) +
     scale_y_continuous(labels = function(y) sprintf("%.0f", y),
                        expand = c(0, 0)) +
+    ## zoom to the haplotype block holding the MYB cluster: the rest of
+    ## scaffold_2 carries no alignment worth showing at this width
+    coord_cartesian(ylim = c(200, max(c(dot_df$y0, dot_df$y1)) + 2)) +
     labs(x = "hap1 scaffold 25 (Mb)", y = "hap2 scaffold 2 (Mb)") +
     pub_theme +
     theme(axis.text = element_text(size = 5),
