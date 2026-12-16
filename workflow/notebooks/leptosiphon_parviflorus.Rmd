@@ -3333,7 +3333,9 @@ draw_tree_panel <- function() {
     ty <- (Ntip(tr) + 3) / 2 - seq_len(Ntip(tr))
     plot(tr, type = "phylogram", cex = 0.50, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
-         x.lim = c(0, xl * 2.85), y.lim = c(-2.0, Ntip(tr) + 1.2))
+         ## headroom above the tips now carries the clade legend as well as
+         ## the scale bar, so the bottom margin is trimmed
+         x.lim = c(0, xl * 2.85), y.lim = c(-0.5, Ntip(tr) + 2.8))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3376,7 +3378,8 @@ draw_tree_panel <- function() {
     ## panel this narrow without the columns colliding
     lg <- names(clade_fill)
     lg_x <- c(0, xl * 1.25)
-    lg_y <- c(-0.6, -1.4)
+    ## above the tree rather than below it, clear of the scale bar
+    lg_y <- c(Ntip(tr) + 2.2, Ntip(tr) + 1.55)
     for (i in seq_along(lg)) {
       xi <- lg_x[(i - 1) %% 2 + 1]
       yi <- lg_y[(i - 1) %/% 2 + 1]
@@ -3521,8 +3524,12 @@ draw_figure <- function() {
   print(p_dot,    vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
   print(p_scan,   vp = viewport(layout.pos.row = 4, layout.pos.col = 2))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 3))
+  ## inset from the left edge: the scale bar and the scans panel were crowding
+  ## each other at the column boundary
+  pushViewport(viewport(x = unit(3, "mm"), width = unit(1, "npc") - unit(3, "mm"),
+                        just = "left"))
   draw_tree_panel()
-  popViewport()
+  popViewport(2)
   ## print.gtable does not forward vp, so the viewport is pushed explicitly
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 4))
   grid.draw(p_expr_icons)
