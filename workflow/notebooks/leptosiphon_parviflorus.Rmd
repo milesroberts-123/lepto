@@ -3176,7 +3176,7 @@ p_dot <- if (is.null(dot_df)) {
     ## 11.7 Mb (repeat-level matches, 2.3 Mb of 15.7 Mb total)
     coord_cartesian(xlim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
     labs(x = "white scaffold 2 (Mb)", y = "pink scaffold 25 (Mb)",
-         subtitle = sprintf("\u2265 1 kb, MAPQ \u2265 1\n%.0f\u2013%.0f Mb",
+         subtitle = sprintf("\u22651 kb, MAPQ\u22651\n%.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
     ## 2B is the tightest panel: axis text at the 6 pt floor, titles at 8 pt
@@ -3558,7 +3558,7 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.134, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.140, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("D", unit(0.300, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("E", unit(0.612, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
