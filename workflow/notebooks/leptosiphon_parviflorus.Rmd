@@ -3367,7 +3367,7 @@ draw_tree_panel <- function() {
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
-        text(xk + xl * 0.11, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
+        text(xk + xl * 0.08, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
              srt = 90, adj = c(0.5, 0.5), cex = 0.52, xpd = NA, col = "grey20")
       }
       ## one label for the whole brace block, placed a fixed npc distance
