@@ -3390,11 +3390,12 @@ draw_tree_panel <- function() {
     ## by colour: green = Arabidopsis, white = Linanthus, grey = white parv,
     ## pink = pink parv
     lg <- c("arabidopsis", "linanthus", "hap2", "hap1")
+    ## abbreviated genus: the full binomials collided between the two columns
     lg_lab <- c(arabidopsis = "A. thaliana",
                 linanthus = "L. parryae",
-                hap2 = "L. parviflorus (white)",
-                hap1 = "L. parviflorus (pink)")
-    lg_x <- c(0, xl * 1.45)
+                hap2 = "L. parv. (white)",
+                hap1 = "L. parv. (pink)")
+    lg_x <- c(0, xl * 1.30)
     ## above the tree rather than below it, clear of the scale bar
     lg_y <- c(Ntip(tr) + 1.95, Ntip(tr) + 1.35)
     for (i in seq_along(lg)) {
