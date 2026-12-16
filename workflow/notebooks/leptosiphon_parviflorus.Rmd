@@ -3400,7 +3400,8 @@ draw_tree_panel <- function() {
     ## single column parked on the right, below the dS brace block: that frees
     ## the headroom so the tree itself can stretch vertically. Rows are 0.70
     ## units ≈ 2.2 mm apart, the line height of 6 pt text.
-    lg_x <- xl * 2.00
+    ## 1.70x, not 2.00x: the longest legend line ran past x.lim and clipped
+    lg_x <- xl * 1.70
     ## the dS braces only span the four MYB tips (y ≈ 1-6), so the right-hand
     ## column is free from y ≈ 9 upward
     lg_y <- c(12.0, 11.3, 10.6, 9.9)
