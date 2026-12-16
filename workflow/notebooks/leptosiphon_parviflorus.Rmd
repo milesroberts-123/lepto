@@ -3865,12 +3865,13 @@ if (is.null(ld_bin)) {
       e_sub <- if (is.null(e_stats)) {
         sprintf("n = %d windows", nrow(pi_ld2))
       } else {
-        bquote(
+        ## two lines: at 8 pt the single-line version ran into the E tag
+        bquote(atop(
           r == .(sprintf("%.2f", e_stats[["r"]])) ~
             "[" * .(sprintf("%.2f", e_stats[["ci_lower"]])) * ", " *
-            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]" * "," ~
-            p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
-            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]])))
+            .(sprintf("%.2f", e_stats[["ci_upper"]])) * "]",
+          p == .(format.pval(e_stats[["p_value"]], digits = 2, eps = 1e-300)) *
+            "," ~ n[eff] == .(as.integer(e_stats[["n_eff"]]))))
       }
       p_f <- ggplot(pi_ld2, aes(x = mean_r2, y = pooled_pi)) +
         geom_point(alpha = 0.35, size = 0.9) +
