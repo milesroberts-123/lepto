@@ -3045,8 +3045,8 @@ p_a <- ggplot() +
                      limits = zoom, expand = c(0, 0)) +
   coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
   labs(x = NULL, y = NULL) +
-  theme_void(base_size = 7) +
-  theme(axis.text.x = element_text(size = 7),
+  theme_void(base_size = 8) +
+  theme(axis.text.x = element_text(size = 8),
         axis.line.x = element_line(linewidth = 0.25),
         plot.margin = margin(1, 2, 1, 2))
 
@@ -3117,7 +3117,7 @@ p_models <- ggplot() +
   labs(x = NULL, y = NULL,
        caption = "exons (black)   pink-specific k-mers (pink)") +
   theme_void(base_size = 6) +
-  theme(strip.text = element_text(size = 5.2, lineheight = 0.9,
+  theme(strip.text = element_text(size = 6, lineheight = 0.9,
                                   margin = margin(0, 0, 0.6, 0)),
         panel.spacing = unit(1.6, "mm"),
         plot.caption = element_text(size = 6, colour = "grey40", hjust = 1),
@@ -3179,10 +3179,11 @@ p_dot <- if (is.null(dot_df)) {
          subtitle = sprintf("\u2265 1 kb, MAPQ \u2265 1\n%.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
-    theme(axis.text = element_text(size = 5),
-          axis.title.x = element_text(size = 6),
-          axis.title.y = element_text(size = 5, angle = 90),
-          plot.subtitle = element_text(size = 5, hjust = 0, lineheight = 0.95),
+    ## 2B is the tightest panel: axis text at the 6 pt floor, titles at 8 pt
+    theme(axis.text = element_text(size = 6),
+          axis.title.x = element_text(size = 8),
+          axis.title.y = element_text(size = 8, angle = 90),
+          plot.subtitle = element_text(size = 6, hjust = 0, lineheight = 0.95),
           plot.margin = margin(1, 1, 1, 1, "mm"))
 }
 
@@ -3242,8 +3243,8 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   ## two lines: the panel is narrow, and the full name on one line overflows it
   labs(x = "pink haplotype\nscaffold 25 (Mb)", y = NULL) +
   pub_theme +
-  theme(strip.text = element_text(size = 7, margin = margin(0, 0, 0, 0)),
-        axis.text = element_text(size = 7),
+  theme(strip.text = element_text(size = 8, margin = margin(0, 0, 0, 0)),
+        axis.text = element_text(size = 8),
         axis.title = element_text(size = 8),
         legend.position = "top", legend.direction = "horizontal",
         legend.margin = margin(0, 0, 0, 0),
@@ -3331,7 +3332,7 @@ draw_tree_panel <- function() {
     ## (N + 3) / 2 at the first tip down to (N + 3) / 2 - N at the last one,
     ## measured against the render; the plain 1..N of plot.phylo does not apply
     ty <- (Ntip(tr) + 3) / 2 - seq_len(Ntip(tr))
-    plot(tr, type = "phylogram", cex = 0.50, font = 1,
+    plot(tr, type = "phylogram", cex = 0.62, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
@@ -3358,14 +3359,14 @@ draw_tree_panel <- function() {
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
         text(xk + xl * 0.05, (ty[i] + ty[j]) / 2, sprintf("%.3f", pr$ds[k]),
-             srt = 90, adj = c(0.5, 0.5), cex = 0.40, xpd = NA, col = "grey20")
+             srt = 90, adj = c(0.5, 0.5), cex = 0.52, xpd = NA, col = "grey20")
       }
       ## one label for the whole brace block, placed a fixed npc distance
       ## above the topmost tip so it does not depend on the y-axis direction
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.64, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.45,
+      text(xl * 2.64, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3375,7 +3376,7 @@ draw_tree_panel <- function() {
     sb_y <- Ntip(tr) + 0.75
     segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
     text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
-         cex = 0.36, adj = c(0, 0.5), xpd = NA)
+         cex = 0.50, adj = c(0, 0.5), xpd = NA)
     ## legend drawn by hand: legend() cannot space four labels inside a
     ## panel this narrow without the columns colliding
     lg <- names(clade_fill)
@@ -3387,7 +3388,7 @@ draw_tree_panel <- function() {
       yi <- lg_y[(i - 1) %/% 2 + 1]
       points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
              bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
-      text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.38,
+      text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.52,
            col = "grey20", xpd = NA)
     }
   }))
@@ -3482,10 +3483,10 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   labs(x = NULL, y = NULL,
        subtitle = "Expression of all MYBs in or near candidate locus") +
   pub_theme +
-  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 4.5,
+  theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 6,
                                    colour = unname(lab_cols)),
         axis.ticks.x = element_line(linewidth = 0.2),
-        axis.text.y = element_text(size = 7),
+        axis.text.y = element_text(size = 8),
         legend.position = "right",
         legend.key.height = unit(9, "mm"),
         legend.key.width = unit(2.5, "mm"),
@@ -3493,9 +3494,9 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         legend.text = element_text(size = 6),
         ## extra left margin: the region strips were crowding the tree panel
         plot.margin = margin(1, 1, 9, 5, "mm"),
-        plot.subtitle = element_text(size = 7, hjust = 0.5, lineheight = 0.95),
+        plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95),
         strip.placement = "outside",
-        strip.text.y.left = element_text(size = 5.5, angle = 90, colour = "grey20"),
+        strip.text.y.left = element_text(size = 6, angle = 90, colour = "grey20"),
         panel.spacing.y = unit(1.2, "mm"))
 
 ## the plant-part icons ride in their own gtable row beneath the panel
@@ -3521,7 +3522,7 @@ draw_figure <- function() {
   pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   grid.text("pink haplotype scaffold 25 (Mb)", x = unit(0.5, "npc"),
             y = unit(1, "npc") - unit(2.8, "mm"),
-            gp = gpar(fontsize = 5.6, col = "black"))
+            gp = gpar(fontsize = 8, col = "black"))
   popViewport()
   print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:7))
   print(p_dot,  vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
@@ -3633,8 +3634,8 @@ bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
     theme_void() +
     theme(legend.position = "right", legend.direction = "vertical",
           legend.key.height = unit(5.5, "mm"), legend.key.width = unit(1.8, "mm"),
-          legend.title = element_text(size = 6),
-          legend.text = element_text(size = 5.5))
+          legend.title = element_text(size = 8),
+          legend.text = element_text(size = 6))
   gtable::gtable_filter(ggplotGrob(g), "guide-box")
 }
 
@@ -3713,12 +3714,12 @@ p_c <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
                     xmin = 0.9, xmax = 2.1, ymin = 5.4, ymax = 7.4) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
-        axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
-        axis.text.y = element_text(size = 7),
+        axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
+        axis.text.y = element_text(size = 8),
         axis.ticks.y = element_line(linewidth = 0.2),
         legend.position = "none", aspect.ratio = 1,
         plot.margin = margin(1, 1, 1, 1, "mm"),
-        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+        plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 
 ## ---- D: MSMC2 demographic history ---------------------------------------
 
@@ -3791,7 +3792,7 @@ if (!file.exists(msmc_f)) {
     scale_x_log10() + scale_y_log10() +
     labs(x = "years ago", y = "Ne") +
     pub_theme +
-    theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+    theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
           legend.position = c(0.97, 0.93), legend.justification = c(1, 1),
           legend.text = element_text(size = 6.5),
           legend.key.width = unit(4.5, "mm"),
@@ -3872,9 +3873,9 @@ if (is.null(ld_bin)) {
                     formula = y ~ x) +
         labs(x = "mean LD r\u00b2", y = "\u03c04", subtitle = e_sub) +
         pub_theme +
-        theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+        theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
               aspect.ratio = 1,
-              plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+              plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
     }
   }
 }
@@ -3909,9 +3910,9 @@ p_e <- ggplot(mk_genes, aes(x = dos)) +
                                 DoS[sum] == .(sprintf("%.3f", mk_gw$dos)),
                               median == .(sprintf("%.3f", mk_med))))) +
   pub_theme +
-  theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+  theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
         aspect.ratio = 1,
-        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+        plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 
 ## ---- assembly -----------------------------------------------------------
 
