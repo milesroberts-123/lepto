@@ -38,6 +38,12 @@ snakemake -s workflow/Snakefile --profile workflow/profiles/default --use-conda 
 - **The `.gitignore` is aggressive** — it excludes most bioinformatics file types (`.fastq`, `.bam`, `.fasta`, `.vcf`, `.tsv`, etc.). Be careful when adding new output types.
 - **Session transcripts live on Google Drive, not in git.** A daily timer uploads sanitized transcripts to `gdrive-personal:TRANSCRIPTS/`; run `~/bin/export-session-drive` to archive the current session on demand. Never commit `transcripts/`.
 
+## Compute discipline
+
+- **Search before computing.** Before running any tool that produces data (aligner, variant caller, workflow rule, download), look for an existing artifact that already satisfies the request. Search both `results/` (repo root: rendered figures) and `workflow/results/` (pipeline outputs), plus `resources/` — a shallow `find` on the wrong root has already missed `workflow/results/vg/hap2_vs_hap1.paf`, the alignment that both the VCF and the graph come from.
+- **Never launch new compute unless Miles says "run it".** If a suitable artifact exists, name it in one line and use it. If nothing exists, propose the exact command and wait.
+- **No gate on presentation.** Figure layout, palettes, labels, panel sizes and prose edits need no search or permission; the rule covers data production only.
+
 ## Where the details live
 
 Do not re-derive these from code archaeology. Read the matching file before editing, and update it when behaviour changes.
