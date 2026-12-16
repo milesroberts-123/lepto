@@ -3536,7 +3536,11 @@ draw_figure <- function() {
   ## seven columns: the three gaps are real layout columns rather than padding
   ## inside the panels, so increasing spacing does not shrink the plot areas
   ## as much as an inset does
-  pushViewport(viewport(layout = grid.layout(
+  ## 1.25 mm margins each side: at zero the 2B y-axis title was clipped by the
+  ## page edge ("white scaffold 2 (M")
+  pushViewport(viewport(x = unit(0.5, "npc") + unit(1.25, "mm"),
+                        width = unit(1, "npc") - unit(2.5, "mm"),
+                        layout = grid.layout(
     4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
     ## B and C keep the width their axis text needs; ~3.7 mm gutters and the
     ## tree column supply the separation
