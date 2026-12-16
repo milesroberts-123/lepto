@@ -3395,14 +3395,14 @@ draw_tree_panel <- function() {
     ## abbreviated genus: the full binomials collided between the two columns
     lg_lab <- c(arabidopsis = "A. thaliana",
                 linanthus = "L. parryae",
-                hap2 = "L. parv. (white)",
-                hap1 = "L. parv. (pink)")
-    lg_x <- c(0, xl * 1.75)
-    ## above the tree rather than below it, clear of the scale bar
-    lg_y <- c(Ntip(tr) + 1.95, Ntip(tr) + 1.35)
+                hap2 = "L. parviflorus (white)",
+                hap1 = "L. parviflorus (pink)")
+    ## single column above the tree: the binomens are too wide for two, and the
+    ## widened tree column has the vertical room
+    lg_y <- Ntip(tr) + c(2.15, 1.85, 1.55, 1.25)
     for (i in seq_along(lg)) {
-      xi <- lg_x[(i - 1) %% 2 + 1]
-      yi <- lg_y[(i - 1) %/% 2 + 1]
+      xi <- 0
+      yi <- lg_y[i]
       points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
              bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
       text(xi + xl * 0.07, yi, unname(lg_lab[lg[i]]), adj = c(0, 0.5), cex = 0.52,
