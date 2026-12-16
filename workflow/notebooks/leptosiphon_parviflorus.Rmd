@@ -3613,7 +3613,7 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.150, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.155, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("D", unit(0.314, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("E", unit(0.568, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
