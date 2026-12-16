@@ -3166,9 +3166,11 @@ p_dot <- if (is.null(dot_df)) {
                        expand = c(0, 0)) +
     scale_y_continuous(labels = function(y) sprintf("%.0f", y),
                        expand = c(0, 0)) +
-    ## zoom to the haplotype block holding the MYB cluster: the rest of
-    ## scaffold_2 carries no alignment worth showing at this width
-    coord_cartesian(ylim = c(240, max(c(dot_df$y0, dot_df$y1)) + 2)) +
+    ## zoom to the haplotype block holding the MYB cluster. Every alignment
+    ## block longer than 50 kb falls at 251.8-270.9 Mb; the only segments
+    ## outside this window are a 44 kb block at 89 Mb and a 22 kb block at
+    ## 11.7 Mb (repeat-level matches, 2.3 Mb of 15.7 Mb total)
+    coord_cartesian(ylim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
     labs(x = "hap1 scaffold 25 (Mb)", y = "hap2 scaffold 2 (Mb)") +
     pub_theme +
     theme(axis.text = element_text(size = 5),
