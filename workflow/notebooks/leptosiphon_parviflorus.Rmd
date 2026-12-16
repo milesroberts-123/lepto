@@ -3345,6 +3345,16 @@ draw_tree_panel <- function() {
          ## the scale bar, so the bottom margin is trimmed
          x.lim = c(0, xl * 2.95), y.lim = c(0.1, Ntip(tr) + 1.0))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
+    ## same pink dashes as panels A and C: the three copies that sit inside the
+    ## pink-specific k-mer region are boxed together
+    box_tips <- c("g166636", "g166640", "g166644")
+    bi <- match(box_tips, tr$tip.label)
+    if (all(!is.na(bi))) {
+      x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
+      rect(x0 - xl * 0.03, min(ty[bi]) - 0.45,
+           xl * 1.62, max(ty[bi]) + 0.45,
+           border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
+    }
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
     if (!is.null(ty) && nrow(ds_pairs)) {
@@ -3523,8 +3533,24 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         strip.text.y.left = element_text(size = 6, angle = 90, colour = "grey20"),
         panel.spacing.y = unit(1.2, "mm"))
 
+## dashed pink rule in the facet gap: the same reference element as the
+## k-mer region boundaries in panels A and C, separating the genes inside the
+## region from those outside it
+add_region_split <- function(g) {
+  pan <- g$layout[grepl("^panel", g$layout$name), ]
+  pan <- pan[order(pan$t), ]
+  if (nrow(pan) < 2) return(g)
+  gap <- pan$b[1] + 1
+  seg <- segmentsGrob(unit(0, "npc"), unit(0.5, "npc"),
+                      unit(1, "npc"), unit(0.5, "npc"),
+                      gp = gpar(col = col_pink, lty = 2, lwd = 0.7))
+  gtable::gtable_add_grob(g, seg, t = gap, b = gap,
+                          l = min(pan$l), r = max(pan$r),
+                          name = "kmer-split", clip = "off")
+}
+
 ## the plant-part icons ride in their own gtable row beneath the panel
-p_expr_icons <- add_icon_row(p_expr, expr_icons, expr_icon_at)
+p_expr_icons <- add_region_split(add_icon_row(p_expr, expr_icons, expr_icon_at))
 
 ## ---- assembly -----------------------------------------------------------
 
