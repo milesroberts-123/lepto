@@ -3361,7 +3361,9 @@ draw_tree_panel <- function() {
         i <- pr$ia[k]; j <- pr$ib[k]
         ## the longest tip labels reach past 2.0 x depth, so the brace block
         ## starts clear of them
-        xk <- xl * (2.75 + 0.110 * (k - 1))
+        ## 0.19 x depth ≈ 2.1 mm between braces, the minimum that keeps the
+        ## rotated 6 pt values from touching
+        xk <- xl * (2.30 + 0.190 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3373,7 +3375,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 3.03, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.87, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3395,7 +3397,7 @@ draw_tree_panel <- function() {
                 linanthus = "L. parryae",
                 hap2 = "L. parv. (white)",
                 hap1 = "L. parv. (pink)")
-    lg_x <- c(0, xl * 1.30)
+    lg_x <- c(0, xl * 1.75)
     ## above the tree rather than below it, clear of the scale bar
     lg_y <- c(Ntip(tr) + 1.95, Ntip(tr) + 1.35)
     for (i in seq_along(lg)) {
