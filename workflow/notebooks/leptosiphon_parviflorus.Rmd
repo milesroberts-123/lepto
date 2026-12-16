@@ -3242,7 +3242,7 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
                       labels = c("pink", "white", "Fst"),
                       name = NULL) +
   ## integer Mb labels: "%.1f" crowded the 8 pt ticks in this narrow panel
-  scale_x_continuous(breaks = function(lims) pretty(lims / 1e6, n = 4) * 1e6,
+  scale_x_continuous(breaks = seq(0, 15, 5) * 1e6,
                      labels = function(x) sprintf("%.0f", x / 1e6)) +
   ## two lines: the panel is narrow, and the full name on one line overflows it
   labs(x = "pink haplotype\nscaffold 25 (Mb)", y = NULL) +
