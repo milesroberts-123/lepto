@@ -3175,7 +3175,7 @@ p_dot <- if (is.null(dot_df)) {
     ## outside this window are a 44 kb block at 89 Mb and a 22 kb block at
     ## 11.7 Mb (repeat-level matches, 2.3 Mb of 15.7 Mb total)
     coord_cartesian(xlim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
-    labs(x = "hap2 scaffold 2 (Mb)", y = "hap1 scaffold 25 (Mb)",
+    labs(x = "white scaffold 2 (Mb)", y = "pink scaffold 25 (Mb)",
          subtitle = sprintf("\u2265 1 kb, MAPQ \u2265 1\n%.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
