@@ -3343,7 +3343,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 3.55), y.lim = c(0.1, Ntip(tr) + 2.4))
+         x.lim = c(0, xl * 3.55), y.lim = c(0.1, Ntip(tr) + 1.0))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3382,7 +3382,7 @@ draw_tree_panel <- function() {
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
-    sb_y <- Ntip(tr) + 0.75
+    sb_y <- Ntip(tr) + 0.55
     segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
     text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
          cex = 0.50, adj = c(0, 0.5), xpd = NA)
@@ -3397,10 +3397,11 @@ draw_tree_panel <- function() {
                 linanthus = "L. parryae",
                 hap2 = "L. parviflorus (white)",
                 hap1 = "L. parviflorus (pink)")
-    ## single column parked in the free space above the tree and to the right
-    ## of the root; 0.70 units ≈ 2.2 mm, the line height of 6 pt text
-    lg_x <- xl * 1.50
-    lg_y <- Ntip(tr) + c(2.30, 1.60, 0.90, 0.20)
+    ## single column parked on the right, below the dS brace block: that frees
+    ## the headroom so the tree itself can stretch vertically. Rows are 0.70
+    ## units ≈ 2.2 mm apart, the line height of 6 pt text.
+    lg_x <- xl * 2.45
+    lg_y <- c(6.0, 5.3, 4.6, 3.9)
     for (i in seq_along(lg)) {
       xi <- lg_x
       yi <- lg_y[i]
