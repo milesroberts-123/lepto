@@ -3591,8 +3591,10 @@ draw_figure <- function() {
             gp = gpar(fontsize = 8, col = "black"))
   popViewport()
   print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:7))
-  print(p_dot,  vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
-  print(p_scan, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
+  ## clip="off": the rotated 2B y title is drawn outside the cell and was being
+  ## cut off at the panel edge
+  print(p_dot,  vp = viewport(layout.pos.row = 4, layout.pos.col = 1, clip = "off"))
+  print(p_scan, vp = viewport(layout.pos.row = 4, layout.pos.col = 3, clip = "off"))
   pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 5))
   draw_tree_panel()
   popViewport()
