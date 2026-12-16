@@ -3386,8 +3386,15 @@ draw_tree_panel <- function() {
          cex = 0.50, adj = c(0, 0.5), xpd = NA)
     ## legend drawn by hand: legend() cannot space four labels inside a
     ## panel this narrow without the columns colliding
-    lg <- names(clade_fill)
-    lg_x <- c(0, xl * 1.25)
+    ## species names live here now that the tips carry gene IDs only, ordered
+    ## by colour: green = Arabidopsis, white = Linanthus, grey = white parv,
+    ## pink = pink parv
+    lg <- c("arabidopsis", "linanthus", "hap2", "hap1")
+    lg_lab <- c(arabidopsis = "A. thaliana",
+                linanthus = "L. parryae",
+                hap2 = "L. parviflorus (white)",
+                hap1 = "L. parviflorus (pink)")
+    lg_x <- c(0, xl * 1.45)
     ## above the tree rather than below it, clear of the scale bar
     lg_y <- c(Ntip(tr) + 1.95, Ntip(tr) + 1.35)
     for (i in seq_along(lg)) {
@@ -3395,7 +3402,7 @@ draw_tree_panel <- function() {
       yi <- lg_y[(i - 1) %/% 2 + 1]
       points(xi, yi, pch = clade_pch[[lg[i]]], col = clade_stroke[[lg[i]]],
              bg = clade_fill[[lg[i]]], cex = 0.5, xpd = NA)
-      text(xi + xl * 0.07, yi, lg[i], adj = c(0, 0.5), cex = 0.52,
+      text(xi + xl * 0.07, yi, unname(lg_lab[lg[i]]), adj = c(0, 0.5), cex = 0.52,
            col = "grey20", xpd = NA)
     }
   }))
