@@ -3401,7 +3401,7 @@ draw_tree_panel <- function() {
     ## the headroom so the tree itself can stretch vertically. Rows are 0.70
     ## units ≈ 2.2 mm apart, the line height of 6 pt text.
     ## 1.70x, not 2.00x: the longest legend line ran past x.lim and clipped
-    lg_x <- xl * 1.70
+    lg_x <- xl * 1.60
     ## the dS braces only span the four MYB tips (y ≈ 1-6), so the right-hand
     ## column is free from y ≈ 9 upward
     lg_y <- c(12.0, 11.3, 10.6, 9.9)
@@ -3537,9 +3537,9 @@ draw_figure <- function() {
   ## as much as an inset does
   pushViewport(viewport(layout = grid.layout(
     4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
-    ## gutters at ~6.1 / 7.0 / 5.5 mm; the tree column absorbs the cost and is
-    ## still wide enough that its legend clears x.lim
-    widths = unit(c(0.095, 0.033, 0.118, 0.038, 0.254, 0.030, 0.432), "npc"))))
+    ## B and C keep the width their axis text needs; the spacing comes from
+    ## uniform ~4.4 mm gutters and the tree column
+    widths = unit(c(0.112, 0.030, 0.140, 0.030, 0.226, 0.030, 0.432), "npc"))))
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   ## track name centred over panel A, drawn in the cell so the y-scale of the
@@ -3564,8 +3564,8 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.128, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.284, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.142, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.312, "npc"), unit(0.66, "npc") - unit(1, "mm"))
   tag("E", unit(0.568, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
