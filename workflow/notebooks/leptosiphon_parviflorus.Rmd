@@ -3502,12 +3502,13 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   facet_grid(region ~ ., scales = "free_y", space = "free_y", switch = "y",
              labeller = label_wrap_gen(width = 18)) +
   scale_fill_scico(palette = "devon", name = "log2(TPM+1)", direction = -1) +
-  labs(x = NULL, y = NULL,
+  labs(x = "RNA-seq sample", y = NULL,
        subtitle = "Expression of all MYBs in or near candidate locus") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 6,
                                    colour = unname(lab_cols)),
         axis.ticks.x = element_line(linewidth = 0.2),
+        axis.title.x = element_text(size = 8, margin = margin(t = 1.5, unit = "mm")),
         axis.text.y = element_text(size = 8),
         legend.position = "right",
         legend.key.height = unit(9, "mm"),
