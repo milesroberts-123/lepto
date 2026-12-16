@@ -3335,7 +3335,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 2.85), y.lim = c(-0.5, Ntip(tr) + 2.8))
+         x.lim = c(0, xl * 2.85), y.lim = c(0.1, Ntip(tr) + 2.4))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3370,7 +3370,7 @@ draw_tree_panel <- function() {
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site
     sb <- signif(xl / 4, 1)
-    sb_y <- Ntip(tr) + 0.9
+    sb_y <- Ntip(tr) + 0.75
     segments(0, sb_y, sb, sb_y, lwd = 0.7, xpd = NA)
     text(sb * 1.15, sb_y, labels = sprintf("%s substitutions/site", sb),
          cex = 0.36, adj = c(0, 0.5), xpd = NA)
@@ -3379,7 +3379,7 @@ draw_tree_panel <- function() {
     lg <- names(clade_fill)
     lg_x <- c(0, xl * 1.25)
     ## above the tree rather than below it, clear of the scale bar
-    lg_y <- c(Ntip(tr) + 2.2, Ntip(tr) + 1.55)
+    lg_y <- c(Ntip(tr) + 1.95, Ntip(tr) + 1.35)
     for (i in seq_along(lg)) {
       xi <- lg_x[(i - 1) %% 2 + 1]
       yi <- lg_y[(i - 1) %/% 2 + 1]
