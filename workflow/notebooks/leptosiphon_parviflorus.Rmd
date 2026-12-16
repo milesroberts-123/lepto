@@ -3343,7 +3343,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 2.95), y.lim = c(0.1, Ntip(tr) + 3.0))
+         x.lim = c(0, xl * 2.95), y.lim = c(0.1, Ntip(tr) + 3.25))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## same pink dashes as panels A and C: the three copies that sit inside the
     ## pink-specific k-mer region are boxed together
@@ -3352,7 +3352,7 @@ draw_tree_panel <- function() {
     if (all(!is.na(bi))) {
       x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
       rect(x0 - xl * 0.03, min(ty[bi]) - 0.32,
-           xl * 1.72, max(ty[bi]) + 0.32,
+           xl * 1.80, max(ty[bi]) + 0.32,
            border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
     }
     ## dS for every pair of the four genes shown, as a brace between the two
@@ -3373,7 +3373,7 @@ draw_tree_panel <- function() {
         ## starts clear of them
         ## braces start just past the longest tip label; 0.19 x depth is
         ## ≈3.6 mm here, comfortably above the 6 pt line height
-        xk <- xl * (1.80 + 0.170 * (k - 1))
+        xk <- xl * (1.86 + 0.160 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3385,7 +3385,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.23, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.26, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3415,7 +3415,7 @@ draw_tree_panel <- function() {
     ## at this width the right-hand side is all braces, so the legend goes back
     ## above the tree: one column, 0.7 units apart
     lg_x <- 0.05 * xl
-    lg_y <- Ntip(tr) + c(2.70, 2.00, 1.30, 0.60)
+    lg_y <- Ntip(tr) + c(2.95, 2.25, 1.55, 0.85)
     for (i in seq_along(lg)) {
       xi <- lg_x
       yi <- lg_y[i]
