@@ -3157,8 +3157,10 @@ p_dot <- if (is.null(dot_df)) {
   ggplot() + theme_void()
 } else {
   ggplot(dot_df) +
+    ## each PAF block is 1-2 kb, i.e. sub-pixel at this width, so the segments
+    ## are drawn thick enough to read as a diagonal rather than a hairline
     geom_segment(aes(x = ts / 1e6, xend = te / 1e6, y = y0, yend = y1),
-                 linewidth = 0.12, colour = "grey20") +
+                 linewidth = 0.45, colour = "grey15", alpha = 0.85) +
     ## the MYB cluster boundaries, same rules as panel A
     geom_vline(xintercept = c(kmer_lo, kmer_hi) / 1e6,
                colour = col_pink, linetype = 2, linewidth = 0.3) +
