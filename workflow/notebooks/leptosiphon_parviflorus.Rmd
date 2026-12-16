@@ -3572,8 +3572,10 @@ draw_figure <- function() {
   ## as much as an inset does
   ## 1.25 mm margins each side: at zero the 2B y-axis title was clipped by the
   ## page edge ("white scaffold 2 (M")
-  pushViewport(viewport(x = unit(0.5, "npc") + unit(2, "mm"),
-                        width = unit(1, "npc") - unit(4, "mm"),
+  ## 4 mm: the 2B grob is wider than its cell and spills ~2 mm to the left,
+  ## which was clipping the rotated y title at the page edge
+  pushViewport(viewport(x = unit(0.5, "npc") + unit(3, "mm"),
+                        width = unit(1, "npc") - unit(6, "mm"),
                         layout = grid.layout(
     4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
     ## B and C keep the width their axis text needs; ~3.7 mm gutters and the
