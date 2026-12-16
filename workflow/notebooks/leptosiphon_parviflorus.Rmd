@@ -3913,7 +3913,7 @@ p_e <- ggplot(mk_genes, aes(x = dos)) +
   geom_vline(xintercept = mk_gw$dos, colour = "grey20", linewidth = 0.35) +
   labs(x = "DoS per gene", y = "density",
        subtitle = bquote(atop(n == .(mk_gw$n) ~ "genes," ~
-                                DoS[sum] == .(sprintf("%.3f", mk_gw$dos)),
+                                Sigma * DoS == .(sprintf("%.3f", mk_gw$dos)),
                               median == .(sprintf("%.3f", mk_med))))) +
   pub_theme +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
