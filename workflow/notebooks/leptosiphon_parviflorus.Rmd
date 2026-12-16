@@ -3477,7 +3477,8 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
         legend.key.width = unit(2.5, "mm"),
         legend.title = element_text(size = 6),
         legend.text = element_text(size = 6),
-        plot.margin = margin(1, 1, 9, 1, "mm"),
+        ## extra left margin: the region strips were crowding the tree panel
+        plot.margin = margin(1, 1, 9, 5, "mm"),
         plot.subtitle = element_text(size = 7, hjust = 0.5, lineheight = 0.95),
         strip.placement = "outside",
         strip.text.y.left = element_text(size = 5.5, angle = 90, colour = "grey20"),
