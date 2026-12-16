@@ -3506,34 +3506,29 @@ fig2_file <- file.path(fig2_dir, "main_figure_2.pdf")
 
 draw_figure <- function() {
   grid.newpage()
+  ## seven columns: the three gaps are real layout columns rather than padding
+  ## inside the panels, so increasing spacing does not shrink the plot areas
+  ## as much as an inset does
   pushViewport(viewport(layout = grid.layout(
-    4, 4, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
-    ## B (dotplot) is deliberately narrow, C (scans) stays compressed, and the
-    ## heatmap keeps the widest column because it holds 20 libraries
-    widths = unit(c(0.16, 0.19, 0.26, 0.39), "npc"))))
+    4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
+    widths = unit(c(0.150, 0.022, 0.175, 0.025, 0.245, 0.018, 0.365), "npc"))))
 
-  print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:4))
+  print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   ## track name centred over panel A, drawn in the cell so the y-scale of the
   ## k-mer track cannot push it out of the panel
-  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 1:4))
+  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   grid.text("pink haplotype scaffold 25 (Mb)", x = unit(0.5, "npc"),
             y = unit(1, "npc") - unit(2.8, "mm"),
             gp = gpar(fontsize = 5.6, col = "black"))
   popViewport()
-  print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:4))
-  ## the three left panels are padded inside their cells rather than narrowing
-  ## the columns: at these widths the gaps, not the plot area, were the problem
-  panel_cell <- function(col, left = 0, right = 0) {
-    pushViewport(viewport(layout.pos.row = 4, layout.pos.col = col))
-    pushViewport(viewport(x = unit(left, "mm"),
-                          width = unit(1, "npc") - unit(left + right, "mm"),
-                          just = "left"))
-  }
-  panel_cell(1, right = 2.5); print(p_dot, newpage = FALSE);  popViewport(2)
-  panel_cell(2, right = 3.5); print(p_scan, newpage = FALSE); popViewport(2)
-  panel_cell(3, left = 3, right = 2); draw_tree_panel();      popViewport(2)
+  print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:7))
+  print(p_dot,  vp = viewport(layout.pos.row = 4, layout.pos.col = 1))
+  print(p_scan, vp = viewport(layout.pos.row = 4, layout.pos.col = 3))
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 5))
+  draw_tree_panel()
+  popViewport()
   ## print.gtable does not forward vp, so the viewport is pushed explicitly
-  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 4))
+  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 7))
   grid.draw(p_expr_icons)
   popViewport()
 
@@ -3542,8 +3537,8 @@ draw_figure <- function() {
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
   tag("C", unit(0.172, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.360, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("E", unit(0.615, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.372, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("E", unit(0.635, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
 }
