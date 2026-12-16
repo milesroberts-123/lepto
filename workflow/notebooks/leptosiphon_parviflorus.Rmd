@@ -3167,7 +3167,7 @@ p_dot <- if (is.null(dot_df)) {
     geom_hline(yintercept = c(kmer_lo, kmer_hi) / 1e6,
                colour = col_pink, linetype = 2, linewidth = 0.3) +
     scale_x_continuous(labels = function(x) sprintf("%.0f", x),
-                       expand = c(0, 0)) +
+                       breaks = c(250, 260, 270), expand = c(0, 0)) +
     scale_y_continuous(labels = function(y) sprintf("%.1f", y),
                        expand = c(0, 0)) +
     ## zoom to the haplotype block holding the MYB cluster. Every alignment
@@ -3233,6 +3233,8 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   geom_point(size = 0.5, alpha = 0.45, stroke = 0) +
   geom_smooth(method = "loess", span = 0.3, se = FALSE, linewidth = 0.45) +
   facet_wrap(~ metric, ncol = 1, scales = "free_y", labeller = label_parsed) +
+  ## three breaks per facet: the 8 pt tick labels collided at every unit
+  scale_y_continuous(breaks = function(lims) pretty(lims, n = 3)) +
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
   scale_colour_manual(values = c(`1` = col_pink, `2` = "grey45", `1v2` = "black"),
@@ -3336,7 +3338,7 @@ draw_tree_panel <- function() {
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
          ## headroom above the tips now carries the clade legend as well as
          ## the scale bar, so the bottom margin is trimmed
-         x.lim = c(0, xl * 3.20), y.lim = c(0.1, Ntip(tr) + 2.4))
+         x.lim = c(0, xl * 3.45), y.lim = c(0.1, Ntip(tr) + 2.4))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
@@ -3354,7 +3356,7 @@ draw_tree_panel <- function() {
         i <- pr$ia[k]; j <- pr$ib[k]
         ## the longest tip labels reach past 2.0 x depth, so the brace block
         ## starts clear of them
-        xk <- xl * (2.30 + 0.135 * (k - 1))
+        xk <- xl * (2.55 + 0.135 * (k - 1))
         segments(xk, ty[i], xk, ty[j], lwd = 0.6, xpd = NA)
         segments(xk, ty[i], xk - xl * 0.030, ty[i], lwd = 0.6, xpd = NA)
         segments(xk, ty[j], xk - xl * 0.030, ty[j], lwd = 0.6, xpd = NA)
@@ -3366,7 +3368,7 @@ draw_tree_panel <- function() {
       y_top <- max(ty[c(pr$ia, pr$ib)])
       y_hdr <- grconvertY(grconvertY(y_top, "user", "npc") + 0.055,
                           "npc", "user")
-      text(xl * 2.64, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
+      text(xl * 2.89, y_hdr, "dS", adj = c(0.5, 0.5), cex = 0.52,
            xpd = NA, col = "grey20")
     }
 
@@ -3774,11 +3776,7 @@ if (!file.exists(msmc_f)) {
         labels = c(bootstrap = sprintf("95%% CI (%d bootstraps)", d_n)))
   }
 
-  ## Ne implied by the genome-wide diversity (pi ~ 0.041): pi / (2 mu)
-  ne_from_pi <- 0.041 / (2 * mu_msmc)
-
   p_d_msmc <- p_d_msmc +
-    geom_hline(yintercept = ne_from_pi, colour = "black", linewidth = 0.3) +
     geom_step(colour = col_pink, linewidth = 0.45) +
     ## the youngest-interval dip is not a demographic signal: label it so the
     ## trace is not read as a recent bottleneck
