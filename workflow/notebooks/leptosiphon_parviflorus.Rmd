@@ -3804,6 +3804,40 @@ if (is.null(ld_bin)) {
   }
 }
 
+## ---- E: per-gene DoS (snake-mk) ---------------------------------------
+
+mk_dir <- "/global/scratch/users/milesroberts/brandvain_lab_projects/snake-mk/results"
+mk_dnds <- fread(file.path(mk_dir, "DnDs.txt")) %>%
+  mutate(Transcript = gsub("ingroup.", "", inseq))
+mk_pn <- fread(file.path(mk_dir, "PnPs_Pn.csv"))
+mk_ps <- fread(file.path(mk_dir, "PnPs_Ps.csv"))
+
+mk_genes <- mk_dnds %>%
+  left_join(mk_pn, by = "Transcript") %>%
+  left_join(mk_ps, by = "Transcript") %>%
+  filter(!is.na(Pn), !is.na(Ps)) %>%
+  filter(dS > 0.01, dS < 1, Dn > 1, Ds > 1, Ps > 1, Pn > 1) %>%
+  mutate(dos = Dn / (Dn + Ds) - Pn / (Pn + Ps))
+
+## genome-wide value is the ratio of sums, not the mean of the per-gene ratios
+mk_gw <- mk_genes %>%
+  summarise(dos = sum(Dn) / (sum(Dn) + sum(Ds)) -
+                  sum(Pn) / (sum(Pn) + sum(Ps)), n = n())
+mk_med <- median(mk_genes$dos, na.rm = TRUE)
+
+p_e <- ggplot(mk_genes, aes(x = dos)) +
+  geom_density(fill = col_pink, alpha = 0.35, colour = col_pink, linewidth = 0.4) +
+  geom_vline(xintercept = 0, linetype = 2, colour = "grey45", linewidth = 0.3) +
+  geom_vline(xintercept = mk_gw$dos, colour = "grey20", linewidth = 0.35) +
+  labs(x = "DoS per gene", y = "density",
+       subtitle = bquote(n == .(mk_gw$n) ~ "genes," ~
+                           DoS[sum] == .(sprintf("%.3f", mk_gw$dos)) * "," ~
+                           tilde(DoS) == .(sprintf("%.3f", mk_med)))) +
+  pub_theme +
+  theme(axis.text = element_text(size = 7), axis.title = element_text(size = 8),
+        aspect.ratio = 1,
+        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
+
 ## ---- assembly -----------------------------------------------------------
 
 draw_figure3 <- function() {
@@ -3811,7 +3845,7 @@ draw_figure3 <- function() {
   ## a thin spacer row keeps the rotated sample labels of the heatmaps off the
   ## subtitles of the panels below
   pushViewport(viewport(layout = grid.layout(
-    3, 1, heights = unit(c(0.52, 0.03, 0.45), "npc"))))
+    3, 1, heights = unit(c(0.50, 0.03, 0.47), "npc"))))
 
   ## two rows of two: the heatmaps share the sample axis and sit side by side;
   ## the bottom row gives the trace slightly more room than the scatter, whose
@@ -3822,15 +3856,21 @@ draw_figure3 <- function() {
   print(p_c, vp = viewport(layout.pos.col = 2))
   popViewport(2)
 
-  ## the pi4 vs LD scatter is dropped from the figure for now, so the
-  ## demographic trace takes the full width of the bottom row
-  print(p_d_msmc, vp = viewport(layout.pos.row = 3))
+  ## bottom row: demographic trace, pi4 vs mean LD, per-gene DoS
+  pushViewport(viewport(layout.pos.row = 3))
+  pushViewport(viewport(layout = grid.layout(1, 3, widths = unit(c(1/3, 1/3, 1/3), "npc"))))
+  print(p_d_msmc, vp = viewport(layout.pos.col = 1))
+  print(p_f,      vp = viewport(layout.pos.col = 2))
+  print(p_e,      vp = viewport(layout.pos.col = 3))
+  popViewport(2)
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                         gp = gpar(fontsize = 9, fontface = "bold"))
   tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
   tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("C", unit(1, "mm"),                    unit(0.49, "npc") - unit(1, "mm"))
+  tag2("C", unit(1, "mm"),                    unit(0.47, "npc") - unit(1, "mm"))
+  tag2("D", unit(1/3, "npc") + unit(1, "mm"), unit(0.47, "npc") - unit(1, "mm"))
+  tag2("E", unit(2/3, "npc") + unit(1, "mm"), unit(0.47, "npc") - unit(1, "mm"))
   popViewport()
 }
 
