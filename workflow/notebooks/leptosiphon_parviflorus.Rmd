@@ -3494,7 +3494,7 @@ draw_figure <- function() {
     4, 4, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
     ## B (dotplot) is deliberately narrow, C (scans) stays compressed, and the
     ## heatmap keeps the widest column because it holds 20 libraries
-    widths = unit(c(0.13, 0.19, 0.27, 0.41), "npc"))))
+    widths = unit(c(0.16, 0.19, 0.26, 0.39), "npc"))))
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:4))
   ## track name centred over panel A, drawn in the cell so the y-scale of the
@@ -3519,9 +3519,9 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.130, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.320, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("E", unit(0.590, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.160, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.350, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("E", unit(0.610, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
 }
