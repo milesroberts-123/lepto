@@ -3325,13 +3325,9 @@ tip_pch    <- unname(clade_pch[tip_clade])
 ## tips read "gene (species)"; the clade glyphs distinguish the haplotypes, so
 ## the label itself does not need to repeat hap1/hap2
 tr$tip.label <- sub("\\.(t1|[0-9]+)$", "", tr$tip.label)
-tr$tip.label <- sub("^([a-z0-9]+)[._]", "\\1 ", tr$tip.label)
-## haplotype identity is carried by the tip glyph colours, not the label
-sp_lab <- c(hap1 = "L. parviflorus", hap2 = "L. parviflorus",
-            linanthus = "L. parryae", arabidopsis = "A. thaliana")
-tr$tip.label <- sprintf("%s (%s)",
-                        sub("^[a-z0-9]+ ", "", tr$tip.label),
-                        unname(sp_lab[sub(" .*$", "", tr$tip.label)]))
+## gene IDs only: the species names live in the legend and the glyph colours,
+## and the "(species)" suffix pushed the labels into the dS brace block
+tr$tip.label <- sub("^[a-z0-9]+[._]", "", tr$tip.label)
 
 draw_tree_panel <- function() {
   g <- grid.grabExpr(gridGraphics::grid.echo(function() {
@@ -3352,7 +3348,7 @@ draw_tree_panel <- function() {
     ## dS for every pair of the four genes shown, as a brace between the two
     ## tips and the yn00 value alongside it
     if (!is.null(ty) && nrow(ds_pairs)) {
-      tip_of <- function(g) sprintf("%s (L. parviflorus)", g)
+      tip_of <- function(g) g
       pr <- ds_pairs[a != b & !is.na(ds)]
       pr <- pr[!duplicated(paste(pmin(a, b), pmax(a, b)))]
       pr[, c("tip_a", "tip_b") := .(tip_of(a), tip_of(b))]
