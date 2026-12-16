@@ -3159,21 +3159,23 @@ p_dot <- if (is.null(dot_df)) {
   ggplot(dot_df) +
     ## each PAF block is 1-2 kb, i.e. sub-pixel at this width, so the segments
     ## are drawn thick enough to read as a diagonal rather than a hairline
-    geom_segment(aes(x = ts / 1e6, xend = te / 1e6, y = y0, yend = y1),
+    ## flipped relative to the usual haplotype dotplot: hap2 on x, so the
+    ## panel is short and wide like the rest of the row
+    geom_segment(aes(x = y0, xend = y1, y = ts / 1e6, yend = te / 1e6),
                  linewidth = 0.45, colour = "grey15", alpha = 0.85) +
     ## the MYB cluster boundaries, same rules as panel A
-    geom_vline(xintercept = c(kmer_lo, kmer_hi) / 1e6,
+    geom_hline(yintercept = c(kmer_lo, kmer_hi) / 1e6,
                colour = col_pink, linetype = 2, linewidth = 0.3) +
-    scale_x_continuous(labels = function(x) sprintf("%.1f", x),
+    scale_x_continuous(labels = function(x) sprintf("%.0f", x),
                        expand = c(0, 0)) +
-    scale_y_continuous(labels = function(y) sprintf("%.0f", y),
+    scale_y_continuous(labels = function(y) sprintf("%.1f", y),
                        expand = c(0, 0)) +
     ## zoom to the haplotype block holding the MYB cluster. Every alignment
     ## block longer than 50 kb falls at 251.8-270.9 Mb; the only segments
     ## outside this window are a 44 kb block at 89 Mb and a 22 kb block at
     ## 11.7 Mb (repeat-level matches, 2.3 Mb of 15.7 Mb total)
-    coord_cartesian(ylim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
-    labs(x = "hap1 scaffold 25 (Mb)", y = "hap2 scaffold 2 (Mb)",
+    coord_cartesian(xlim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
+    labs(x = "hap2 scaffold 2 (Mb)", y = "hap1 scaffold 25 (Mb)",
          subtitle = sprintf("blocks \u2265 1 kb, MAPQ \u2265 1\nview %.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
