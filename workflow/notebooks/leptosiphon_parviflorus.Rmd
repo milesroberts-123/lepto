@@ -3126,30 +3126,33 @@ p_models <- ggplot() +
 
 ## ---- B: scaffold_25 vs hap2 dotplot -------------------------------------
 
-## one asm5 minimap2 alignment of scaffold_25 against the hap2 assembly
-## (workflow/results/dotplot). Only the dominant hap2 contig is drawn: the
-## point of the panel is that the pink haplotype scaffold has a single clean
-## orthologue, not a scattered alignment.
-paf_f <- "../results/dotplot/hap1_scaffold25_vs_hap2.paf"
+## the hap2-to-hap1 minimap2 alignment that also feeds the variant VCF
+## (results/vg/hap2_vs_hap1.paf), filtered to the pink scaffold on the target
+## side. Only the dominant hap2 contig is drawn: the point of the panel is that
+## scaffold_25 has a single clean orthologue, not a scattered alignment.
+paf_f <- "../results/vg/hap2_vs_hap1.paf"
 dot_df <- NULL
 dot_target <- NA_character_
 if (file.exists(paf_f)) {
-  paf <- fread(paf_f, header = FALSE, sep = "\t",
-               select = c(1, 3, 4, 6, 8, 9, 10, 11, 12))
+  paf <- fread(
+    cmd = sprintf("awk -F'\\t' '$6==\"scaffold_25\"' %s", paf_f),
+    header = FALSE, sep = "\t", select = c(1, 3, 4, 5, 8, 9, 10, 11, 12))
   setnames(paf, c("q", "qs", "qe", "strand", "ts", "te",
                   "nmatch", "alen", "mapq"))
-  best <- paf[, .(bp = sum(alen)), by = t][order(-bp)][1]
-  dot_df <- paf[t == best$t]
-  dot_df[, `:=`(y0 = fifelse(strand == "+", ts, te) / 1e6,
-                y1 = fifelse(strand == "+", te, ts) / 1e6)]
-  dot_target <- best$t
+  best <- paf[, .(bp = sum(alen)), by = q][order(-bp)][1]
+  dot_df <- paf[q == best$q]
+  ## x is the hap1 scaffold, y the hap2 contig; on the minus strand the query
+  ## coordinates run backwards relative to the target
+  dot_df[, `:=`(y0 = fifelse(strand == "+", qs, qe) / 1e6,
+                y1 = fifelse(strand == "+", qe, qs) / 1e6)]
+  dot_target <- best$q
 }
 
 p_dot <- if (is.null(dot_df)) {
   ggplot() + theme_void()
 } else {
   ggplot(dot_df) +
-    geom_segment(aes(x = qs / 1e6, xend = qe / 1e6, y = y0, yend = y1),
+    geom_segment(aes(x = ts / 1e6, xend = te / 1e6, y = y0, yend = y1),
                  linewidth = 0.12, colour = "grey20") +
     ## the MYB cluster boundaries, same rules as panel A
     geom_vline(xintercept = c(kmer_lo, kmer_hi) / 1e6,
