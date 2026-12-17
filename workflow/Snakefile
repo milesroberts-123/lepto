@@ -48,6 +48,13 @@ if pooled_ids:
             wlen=[config["grenedalf_window_width"]],
             sstep=[config["grenedalf_window_interval_stride"]],
             site=["cds", "four", "zero"],
+        ),
+        expand(
+            "results/vg/{variant}_vs_{backbone}/diversity_pooled/{pool}/{site}/grenedalf_results_genes_pooled_diversity.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
+            pool=[pooled_diversity_name],
+            site=["cds", "four", "zero"],
         )
     ]
 
@@ -226,6 +233,11 @@ rule vg_diversity_all:
             backbone=[config["vg_ref_backbone"]],
             wlen=[config["grenedalf_window_width"]],
             sstep=[config["grenedalf_window_interval_stride"]],
+            ID=sample_ids,
+            site=["cds", "four", "zero"]),
+        expand("results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_genes_diversity.csv",
+            variant=[config["vg_ref_variant"]],
+            backbone=[config["vg_ref_backbone"]],
             ID=sample_ids,
             site=["cds", "four", "zero"]),
         expand("results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_genome_diversity.csv",

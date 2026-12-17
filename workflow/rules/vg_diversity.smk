@@ -239,6 +239,75 @@ rule grenedalf_diversity_interval:
             --sam-path {input.bam}
         """
 
+rule gene_intervals_bed:
+    # One BED interval per expressed gene: the .t1 mRNA feature from the
+    # prefixed expressed GFF3 (the GFF has no gene rows; mRNA Parent is the
+    # gene). BED is 0-based half-open; column 4 carries the gene name with
+    # the .t1 suffix stripped, matching the t1 representative convention
+    # used by OrthoFinder/MCScanX/MK.
+    input:
+        gff="results/featurecounts/{backbone}_expressed_prefixed.gff3"
+    output:
+        "results/featurecounts/{backbone}_expressed_t1_gene_intervals.bed"
+    shell:
+        """
+        awk -F'\\t' -v OFS='\\t' '
+            $1 !~ /^#/ && $3 == "mRNA" {{
+                match($9, /ID=([^;]+)/, id)
+                if (id[1] ~ /\\.t1$/) {{
+                    g = id[1]; sub(/\\.t1$/, "", g)
+                    print $1, $4 - 1, $5, g
+                }}
+            }}' {input.gff} | sort -k1,1 -k2,2n > {output}
+        """
+
+
+rule grenedalf_diversity_genes:
+    # Per-gene theta_pi over the same degenerate-site filters and numerical
+    # filters as grenedalf_diversity_interval, using gene intervals
+    # (--window-type regions) instead of fixed windows. grenedalf reports
+    # chrom,start,end (1-based inclusive) and ignores the BED name column;
+    # join back to the BED on chrom, start = bed_start + 1, end to attach
+    # the gene name.
+    input:
+        bam="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam",
+        bai="results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam.bai",
+        bed="results/degenotate/{backbone}/degeneracy-{site}-sites.bed",
+        genes="results/featurecounts/{backbone}_expressed_t1_gene_intervals.bed",
+        dict="results/vg/{backbone}_prefixed.dict",
+        pool_sizes="pool_sizes.csv"
+    output:
+        div="results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_genes_diversity.csv",
+    conda: "../envs/grenedalf.yaml"
+    params:
+        filter_sample_min_read_depth=config["grenedalf_filter_sample_min_read_depth"],
+        window_average_policy=config["grenedalf_window_average_policy"],
+        filter_sample_min_count=config["grenedalf_filter_sample_min_count"],
+        filter_total_snp_min_count=config["grenedalf_filter_total_snp_min_count"],
+        min_map_qual=config["grenedalf_min_map_qual"],
+        min_base_qual=config["grenedalf_min_base_qual"],
+        subsample_max_read_depth=config["grenedalf_subsample_max_read_depth"]
+    shell:
+        """
+        grenedalf diversity --window-type regions \\
+            --window-region-bed {input.genes} \\
+            --pool-sizes {input.pool_sizes} \\
+            --filter-sample-min-read-depth {params.filter_sample_min_read_depth} \\
+            --filter-sample-min-count {params.filter_sample_min_count} \\
+            --filter-total-snp-min-count {params.filter_total_snp_min_count} \\
+            --subsample-max-read-depth {params.subsample_max_read_depth} \\
+            --window-average-policy {params.window_average_policy} \\
+            --filter-region-bed {input.bed} \\
+            --reference-genome-dict {input.dict} \\
+            --out-dir $(dirname {output.div}) \\
+            --file-prefix grenedalf_results_genes_ \\
+            --sam-min-map-qual {params.min_map_qual} \\
+            --sam-min-base-qual {params.min_base_qual} \\
+            --allow-file-overwriting \\
+            --threads {threads} \\
+            --sam-path {input.bam}
+        """
+
 rule grenedalf_diversity_interval_pooled:
     # Several pools merged into one sample (grenedalf
     # --sample-group-merge-table): base counts are summed per position,
@@ -291,6 +360,69 @@ rule grenedalf_diversity_interval_pooled:
             --reference-genome-dict {input.dict} \\
             --out-dir $(dirname {output.div}) \\
             --file-prefix grenedalf_results_{wildcards.pool}_w{wildcards.wlen}_s{wildcards.sstep}_ \\
+            --sam-min-map-qual {params.min_map_qual} \\
+            --sam-min-base-qual {params.min_base_qual} \\
+            --allow-file-overwriting \\
+            --threads {threads} \\
+            --sam-path {input.bam}
+        """
+
+rule grenedalf_diversity_genes_pooled:
+    # Pooled-pink gene-window diversity: same merged-sample setup as
+    # grenedalf_diversity_interval_pooled, with --window-type regions over
+    # the .t1 gene intervals. Helper files use gene-specific names so this
+    # rule and the interval-pooled rule cannot race writing the same merge
+    # table / pool-size files when run in parallel.
+    input:
+        bam=lambda wc: expand(
+            "results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam",
+            variant=wc.variant,
+            backbone=wc.backbone,
+            ID=pooled_ids),
+        bai=lambda wc: expand(
+            "results/vg/{variant}_vs_{backbone}/{ID}/{ID}.bam.bai",
+            variant=wc.variant,
+            backbone=wc.backbone,
+            ID=pooled_ids),
+        bed="results/degenotate/{backbone}/degeneracy-{site}-sites.bed",
+        genes="results/featurecounts/{backbone}_expressed_t1_gene_intervals.bed",
+        dict="results/vg/{backbone}_prefixed.dict",
+        pool_sizes="pool_sizes.csv"
+    output:
+        div="results/vg/{variant}_vs_{backbone}/diversity_pooled/{pool}/{site}/grenedalf_results_genes_pooled_diversity.csv",
+    conda: "../envs/grenedalf.yaml"
+    params:
+        members_str=",".join(pooled_ids),
+        multi_file_locus_set=config["grenedalf_pooled_multi_file_locus_set"],
+        filter_sample_min_read_depth=config["grenedalf_filter_sample_min_read_depth"]*8,
+        window_average_policy=config["grenedalf_window_average_policy"],
+        filter_sample_min_count=config["grenedalf_filter_sample_min_count"],
+        filter_total_snp_min_count=config["grenedalf_filter_total_snp_min_count"],
+        min_map_qual=config["grenedalf_min_map_qual"],
+        min_base_qual=config["grenedalf_min_base_qual"],
+    shell:
+        """
+        mkdir -p results/vg/{wildcards.variant}_vs_{wildcards.backbone}/diversity_pooled/{wildcards.pool}
+        # merge table: member sample names -> merged sample tag
+        printf '%s,{wildcards.pool}\\n' $(echo {params.members_str} | tr ',' ' ') \\
+            > results/vg/{wildcards.variant}_vs_{wildcards.backbone}/diversity_pooled/{wildcards.pool}/{wildcards.pool}_genes_merge_table.csv
+        # pool sizes: recompute as the sum of the member pools
+        awk -F, -v tag={wildcards.pool} -v members={params.members_str} 'BEGIN {{n = split(members, m, ","); for (i = 1; i <= n; i++) want[m[i]] = 1}} want[$1] {{s += $2}} END {{print tag "," s}}' \\
+            {input.pool_sizes} \\
+            > results/vg/{wildcards.variant}_vs_{wildcards.backbone}/diversity_pooled/{wildcards.pool}/{wildcards.pool}_genes_pool_sizes.csv
+        grenedalf diversity --window-type regions \\
+            --window-region-bed {input.genes} \\
+            --pool-sizes results/vg/{wildcards.variant}_vs_{wildcards.backbone}/diversity_pooled/{wildcards.pool}/{wildcards.pool}_genes_pool_sizes.csv \\
+            --sample-group-merge-table results/vg/{wildcards.variant}_vs_{wildcards.backbone}/diversity_pooled/{wildcards.pool}/{wildcards.pool}_genes_merge_table.csv \\
+            --multi-file-locus-set {params.multi_file_locus_set} \\
+            --filter-sample-min-read-depth {params.filter_sample_min_read_depth} \\
+            --filter-sample-min-count {params.filter_sample_min_count} \\
+            --filter-total-snp-min-count {params.filter_total_snp_min_count} \\
+            --window-average-policy {params.window_average_policy} \\
+            --filter-region-bed {input.bed} \\
+            --reference-genome-dict {input.dict} \\
+            --out-dir $(dirname {output.div}) \\
+            --file-prefix grenedalf_results_genes_{wildcards.pool}_ \\
             --sam-min-map-qual {params.min_map_qual} \\
             --sam-min-base-qual {params.min_base_qual} \\
             --allow-file-overwriting \\

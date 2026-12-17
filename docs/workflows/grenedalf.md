@@ -29,3 +29,46 @@ another CSV pass.
 The work happens in `scripts/grenedalf_window_depth.sh <frequency_csv>
 <out_tsv> [bin_bp]`; the rule just wires paths. `vg_diversity_all` expands it
 for every pool, one 1-core job (~45 min) each, running in parallel.
+
+## Per-gene diversity (`grenedalf_diversity_genes`, `grenedalf_diversity_genes_pooled`)
+
+Added 2026-12-17. Per-gene π for the degenerate site classes `cds`, `four`,
+and `zero`:
+
+```
+results/vg/{variant}_vs_{backbone}/{ID}/diversity/{site}/grenedalf_results_genes_diversity.csv
+results/vg/{variant}_vs_{backbone}/diversity_pooled/{pool}/{site}/grenedalf_results_genes_pooled_diversity.csv
+```
+
+- **Gene windows:** `gene_intervals_bed` (in `vg_diversity.smk`) writes
+  `results/featurecounts/{backbone}_expressed_t1_gene_intervals.bed` from the
+  `.t1` mRNA feature of each expressed gene in
+  `{backbone}_expressed_prefixed.gff3` (the GFF has no `gene` rows; the mRNA
+  `Parent` is the gene). Gene name = `ID` with the `.t1` suffix stripped,
+  matching the t1 representative convention used by OrthoFinder/MCScanX/MK.
+  This keeps 48,398 genes; the 697 expressed genes that have only t2–t5
+  transcripts are excluded by design.
+- **Rule shape:** `--window-type regions --window-region-bed <genes.bed>`
+  with the same `--filter-region-bed degeneracy-{site}-sites.bed` and all the
+  same numerical filters as `grenedalf_diversity_interval`
+  (`filter-sample-min-read-depth`, `filter-sample-min-count`,
+  `filter-total-snp-min-count`, `subsample-max-read-depth`,
+  `window-average-policy valid-loci`, mapq/baseq 20). No
+  `--window-region-skip-empty`: genes with no valid sites appear as `nan`
+  rows.
+- **Pooled branch:** `grenedalf_diversity_genes_pooled` mirrors
+  `grenedalf_diversity_interval_pooled` (merged sample via
+  `--sample-group-merge-table` + `--multi-file-locus-set union`, summed pool
+  sizes, `filter_sample_min_read_depth * 8`), writing gene-specific helper
+  files (`{pool}_genes_merge_table.csv`, `{pool}_genes_pool_sizes.csv`) so it
+  cannot race the interval-pooled rule.
+- **Coordinates / gene ID (still to be joined downstream):** grenedalf
+  ignores BED columns after the first three and reports `chrom,start,end`
+  1-based inclusive. For BED `[bed_start, bed_end)` the output is
+  `start = bed_start + 1`, `end = bed_end`, i.e. exactly the GFF mRNA
+  coordinates. Join on `(chrom, start - 1, end)` to the BED (column 4 = gene
+  name, `gXXXX`) to attach gene IDs.
+
+Both rules are in `vg_diversity_all` (per-pool) and `pooled_diversity_inputs`
+(pooled-pink when `grenedalf_pooled_diversity_ids` is set), for sites
+`["cds", "four", "zero"]`; profile: 4 cores, 1440 min each.
