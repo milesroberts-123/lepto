@@ -1228,11 +1228,14 @@ save_fig(last_plot(), "reference_kmer_histogram", width_mm = 183, height_mm = 14
 
 # MSMC2
 
+## main MSMC2 figure
+
 ```{r}
 
 mu <- 7e-9   # substitute species-appropriate value
 gen <- 1       # substitute species-appropriate value
 dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+#dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/coarse/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
 
 boot_file <- "/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/bootstrap/callable/default/hap2_vs_hap1/msmc2.bootstrap.txt"
 boot_dat <- if (file.exists(boot_file)) {
@@ -1272,32 +1275,63 @@ plot_msmc2 <- ggplot(boot_dat, aes(x = t, y = Ne, group = b)) +
 
 ggsave(paste0("../../results/by-date/", today, "/msmc2.pdf"), height = fig_w_single, width = fig_w_single, units = "mm")
 
-save_plot <- function(plot_obj, plot_name, date, analysis, plot_base_dir, height, width){
-  
-  plot_full_name <- paste0(plot_base_dir, "by-date/", today, "/", plot_name)
-  
-  ggsave(paste0(plot_full_name, ".pdf"), height = height, width = width)
-  ggsave(paste0(plot_full_name, ".png"), height = height, width = width)
-  
-  symlink_pdf <- paste0(plot_base_dir, "by-analysis/", plot_name, ".pdf")
-  symlink_png <- paste0(plot_base_dir, "by-analysis/", plot_name, ".png")
-  
-  if( file.exists(symlink_pdf) ){
-    file.remove(symlink_pdf)
-  }
-  
-  if( file.exists(symlink_png) ){
-    file.remove(symlink_png)
-  }
-  
-  file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_pdf)
-  file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_png)
-}
-
-save_plot(plot_msmc2, "msmc2", today, "msmc2", "../../results/", 7, 7)
+# save_plot <- function(plot_obj, plot_name, date, analysis, plot_base_dir, height, width){
+#   
+#   plot_full_name <- paste0(plot_base_dir, "by-date/", today, "/", plot_name)
+#   
+#   ggsave(paste0(plot_full_name, ".pdf"), height = height, width = width)
+#   ggsave(paste0(plot_full_name, ".png"), height = height, width = width)
+#   
+#   symlink_pdf <- paste0(plot_base_dir, "by-analysis/", plot_name, ".pdf")
+#   symlink_png <- paste0(plot_base_dir, "by-analysis/", plot_name, ".png")
+#   
+#   if( file.exists(symlink_pdf) ){
+#     file.remove(symlink_pdf)
+#   }
+#   
+#   if( file.exists(symlink_png) ){
+#     file.remove(symlink_png)
+#   }
+#   
+#   file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_pdf)
+#   file.symlink(from = paste0(plot_full_name, ".pdf"), to = symlink_png)
+# }
+# 
+# save_plot(plot_msmc2, "msmc2", today, "msmc2", "../../results/", 7, 7)
 
 ```
+## comparison of pset
 
+```{r}
+
+mu <- 7e-9   # substitute species-appropriate value
+gen <- 1       # substitute species-appropriate value
+
+dat <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/default/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+dat$pset = "default"
+
+dat2 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/results/msmc2/callable/coarse/hap2_vs_hap1/msmc2.final.txt", header=TRUE)
+dat2$pset = "coarse"
+
+dat$t <- dat$left_time_boundary/mu*gen
+dat$Ne <- (1/dat$lambda)/(2*mu)
+
+dat2$t <- dat2$left_time_boundary/mu*gen
+dat2$Ne <- (1/dat2$lambda)/(2*mu)
+
+datall <- rbind(dat, dat2)
+
+ggplot(datall, aes(x = t, y = Ne, color = pset)) +
+  # geom_step keeps the discrete time-window step format characteristic of MSMC
+  geom_step(linewidth = 1) + 
+  scale_x_log10() +
+  scale_y_log10() +
+  labs(x = "Years ago", y = "Ne") +
+  theme(legend.position='top')
+
+ggsave(paste0("../../results/by-date/", today, "/msmc2_pset_compare.pdf"), height = fig_w_single, width = fig_w_single, units = "mm")
+
+```
 
 # Linanthus parryae
 ```{r}
