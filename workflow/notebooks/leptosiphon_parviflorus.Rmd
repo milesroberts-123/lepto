@@ -4178,7 +4178,7 @@ for (g in unique(wcvp_pts$group)) {
   occ[in_wcvp == FALSE, in_wcvp := in_ring(decimalLongitude, decimalLatitude,
                                              d$long, d$lat)]
 }
-occ <- occ[in_wcvp]
+occ <- occ[in_wcvp == TRUE]
 n_gbif <- nrow(occ)
 
 ## binned density for the range map
