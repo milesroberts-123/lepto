@@ -4228,12 +4228,6 @@ ratio_c <- 1 / cos(mean(patches$lat) * pi / 180)
 map_w_c <- 37
 map_h_c <- map_w_c * ratio_c * diff(ylim_c) / diff(xlim_c)
 
-patch_labs <- data.table(
-  lon = c(-122.2257, -122.21945, -122.217964, -122.21535),
-  lat = c(37.40565, 37.40295, 37.40155, 37.40265),
-  label = c("1", "2", "3", "4")
-)
-
 scale_bar_deg <- 500 / (111320 * cos(mean(patches$lat) * pi / 180))
 sb_x0 <- xlim_c[1] + 0.00065
 sb_y  <- ylim_c[1] + 0.00040
@@ -4242,10 +4236,10 @@ p_site <- ggplot() +
   geom_path(data = patches, aes(lon, lat),
             colour = "grey45", linewidth = 0.35) +
   geom_point(data = patches, aes(lon, lat),
-             shape = 21, size = 1.1, stroke = 0.4,
+             shape = 21, size = 2.2, stroke = 0.4,
              fill = "white", colour = "black") +
-  geom_text(data = patch_labs, aes(lon, lat, label = label),
-            size = 2.1, fontface = "bold") +
+  geom_text(data = patches, aes(lon, lat, label = patch),
+            size = 1.9, fontface = "bold") +
   annotate("segment", x = sb_x0, xend = sb_x0 + scale_bar_deg,
            y = sb_y, yend = sb_y, linewidth = 0.45) +
   annotate("text", x = sb_x0 + scale_bar_deg / 2, y = sb_y + 0.00025,
@@ -4260,10 +4254,10 @@ p_site <- ggplot() +
 ## ---- drawing helpers ----------------------------------------------------
 txt_mm <- function(label, x, y, size = 6.3, face = "plain",
                    hjust = "centre", vjust = "centre", col = "black",
-                   fontface = NULL) {
+                   fontface = NULL, rot = 0) {
   if (!is.null(fontface)) face <- fontface
   grid.text(label, x = unit(x, "mm"), y = unit(y, "mm"),
-            just = c(hjust, vjust),
+            just = c(hjust, vjust), rot = rot,
             gp = gpar(fontsize = size, fontface = face, col = col,
                       fontfamily = "Helvetica"))
 }
@@ -4342,24 +4336,29 @@ draw_figure1 <- function() {
                               height = unit(map_h_c, "mm"),
                               just = c("left", "bottom")))
 
-  txt_mm("Paired pool-seq", c_mid, 130.2, size = 6.2, face = "bold",
+  txt_mm("Paired pool-seq", c_mid, 132.6, size = 6.2, face = "bold",
          hjust = "centre", vjust = "top")
-  pair_top <- 128.0
+  pair_top <- 125.8
   pair_h <- map_w_c * dim(img_paired)[1] / dim(img_paired)[2]
   pair_bottom <- pair_top - pair_h
   img_mm(img_paired, c_x[1], pair_bottom, map_w_c, pair_h)
+  tube_off <- 0.0305 * map_w_c
   for (i in 1:4) {
     cx <- c_x[1] + map_w_c * (i - 0.5) / 4
-    grid.circle(x = unit(cx, "mm"), y = unit(pair_top - 1.55, "mm"),
+    ## numbered badge above each pool-seq circle, matching the map points
+    grid.circle(x = unit(cx, "mm"), y = unit(pair_top + 1.75, "mm"),
                 r = unit(1.35, "mm"),
                 gp = gpar(fill = "white", col = "grey15", lwd = 0.4))
-    txt_mm(i, cx, pair_top - 1.55, size = 6.5, face = "bold")
-    txt_mm(sprintf("Patch %d", i), cx, pair_bottom - 1.8,
-           size = 6.0, vjust = "top")
-    txt_mm(sprintf("%d pink", patches$n_pink[i]), cx, pair_bottom - 4.4,
-           size = 6.0, vjust = "top")
-    txt_mm(sprintf("%d white", patches$n_white[i]), cx, pair_bottom - 7.0,
-           size = 6.0, vjust = "top")
+    txt_mm(i, cx, pair_top + 1.75, size = 6.5, face = "bold")
+    ## left tube = pink, right tube = white
+    txt_mm(sprintf("%dP", i), cx - tube_off, pair_bottom - 2.5,
+           size = 6.0, face = "bold", rot = 90)
+    txt_mm(sprintf("%dW", i), cx + tube_off, pair_bottom - 2.5,
+           size = 6.0, face = "bold", rot = 90)
+    txt_mm(sprintf("n=%d", patches$n_pink[i]), cx - tube_off,
+           pair_bottom - 7.8, size = 6.0, rot = 90)
+    txt_mm(sprintf("n=%d", patches$n_white[i]), cx + tube_off,
+           pair_bottom - 7.8, size = 6.0, rot = 90)
   }
 
   ## facet-zoom connectors from the B study-site box to the C map corners
