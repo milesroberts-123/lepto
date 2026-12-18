@@ -4236,10 +4236,10 @@ p_site <- ggplot() +
   geom_path(data = patches, aes(lon, lat),
             colour = "grey45", linewidth = 0.35) +
   geom_point(data = patches, aes(lon, lat),
-             shape = 21, size = 2.2, stroke = 0.4,
+             shape = 21, size = 1.9, stroke = 0.4,
              fill = "white", colour = "black") +
   geom_text(data = patches, aes(lon, lat, label = patch),
-            size = 1.9, fontface = "bold") +
+            size = 2.0, fontface = "bold") +
   annotate("segment", x = sb_x0, xend = sb_x0 + scale_bar_deg,
            y = sb_y, yend = sb_y, linewidth = 0.45) +
   annotate("text", x = sb_x0 + scale_bar_deg / 2, y = sb_y + 0.00025,
