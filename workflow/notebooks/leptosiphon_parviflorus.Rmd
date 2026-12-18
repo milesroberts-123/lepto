@@ -4301,19 +4301,12 @@ draw_figure1 <- function() {
   tag_mm("A", 2, page_h - 1)
   ph_w <- 38; ph_h <- 28.5
   ph_x1 <- 6; ph_x2 <- 6 + ph_w + 2
-  ph_y <- 166.5
+  ph_y <- 165.25
   img_mm(img_pink,  ph_x1, ph_y, ph_w, ph_h)
   img_mm(img_white, ph_x2, ph_y, ph_w, ph_h)
-  txt_mm("pink",  ph_x1, ph_y - 1.3, size = 7, hjust = "left", vjust = "top")
-  txt_mm("white", ph_x2, ph_y - 1.3, size = 7, hjust = "left", vjust = "top")
 
   ## ---- B: range map -----------------------------------------------------
   tag_mm("B", 2, 160)
-  txt_mm("Leptosiphon parviflorus", 2, 157.4, size = 6.2, face = "italic",
-         hjust = "left", vjust = "top")
-  txt_mm(sprintf("research-grade GBIF (n = %s)",
-                 format(n_gbif, big.mark = ",")),
-         2, 155.0, size = 6.0, hjust = "left", vjust = "top")
   print(p_map, vp = viewport(x = unit(b_x[1], "mm"),
                              y = unit(b_map_bottom, "mm"),
                              width = unit(map_w_b, "mm"),
@@ -4338,10 +4331,11 @@ draw_figure1 <- function() {
 
   ## ---- C: study-site zoom and paired pool-seq ----------------------------
   tag_mm("C", 51, 160)
-  txt_mm("Jasper Ridge study site", 51, 157.4, size = 6.2, face = "bold",
-         hjust = "left", vjust = "top")
-  txt_mm("4 patches \u00b7 ~1 km transect", 51, 155.0, size = 6.0,
-         hjust = "left", vjust = "top")
+  c_mid <- c_x[1] + map_w_c / 2
+  txt_mm("Jasper Ridge study site", c_mid, 157.4, size = 6.2, face = "bold",
+         hjust = "centre", vjust = "top")
+  txt_mm("4 patches \u00b7 ~1 km transect", c_mid, 155.0, size = 6.0,
+         hjust = "centre", vjust = "top")
   print(p_site, vp = viewport(x = unit(c_x[1], "mm"),
                               y = unit(c_map_bottom, "mm"),
                               width = unit(map_w_c, "mm"),
@@ -4382,59 +4376,41 @@ draw_figure1 <- function() {
              y = unit(c(by0m, c_map_bottom), "mm"),
              gp = gpar(col = "grey45", lwd = 0.35))
 
-  ## ---- D: trio-binning ---------------------------------------------------
+  ## ---- D: trio-binning pedigree ------------------------------------------
   pushViewport(viewport(x = unit(2, "mm"), y = unit(2, "mm"),
                         width = unit(86, "mm"), height = unit(88, "mm"),
                         just = c("left", "bottom")))
   tag_mm("D", 0, 88)
 
-  ## parents
-  par_w <- 16; par_h <- 12
-  img_mm(img_pink,  15 - par_w / 2, 77 - par_h / 2, par_w, par_h)
-  img_mm(img_white, 71 - par_w / 2, 77 - par_h / 2, par_w, par_h)
-  txt_mm("\u00d7", 43, 77, size = 12, face = "bold")
-  txt_mm("homozygous pink parent", 15, 68.5, size = 6.0, vjust = "top")
-  txt_mm("homozygous white parent", 71, 68.5, size = 6.0, vjust = "top")
-  txt_mm("short reads (Illumina)", 15, 64.7, size = 6.0, vjust = "top",
-         col = "grey20")
-  txt_mm("short reads (Illumina)", 71, 64.7, size = 6.0, vjust = "top",
-         col = "grey20")
-
-  ## F1
-  f1_w <- 15; f1_h <- 11.25
-  img_mm(img_pink, 43 - f1_w / 2, 53 - f1_h / 2, f1_w, f1_h)
-  txt_mm("pink F1", 43, 44.3, size = 6.3, vjust = "top")
-  txt_mm("long reads (PacBio HiFi)", 43, 40.6, size = 6.0, vjust = "top",
-         col = "grey20")
-
-  ## arrows: cross -> F1, parental k-mers and F1 long reads -> hifiasm + yak
-  arrow_mm(23.0, 74.5, 36.2, 58.6)
-  arrow_mm(63.0, 74.5, 49.8, 58.6)
-  arrow_mm(15.0, 62.0, 28.0, 33.0)
-  arrow_mm(71.0, 62.0, 58.0, 33.0)
-  arrow_mm(43.0, 38.0, 43.0, 33.0)
-
-  ## hifiasm + yak box
-  grid.rect(x = unit(22, "mm"), y = unit(18, "mm"),
-            width = unit(42, "mm"), height = unit(15, "mm"),
-            just = c("left", "bottom"),
-            gp = gpar(fill = "grey96", col = "grey45", lwd = 0.5))
-  txt_mm("hifiasm + yak trio-binning", 43, 28.5, size = 7.0, face = "bold")
-  txt_mm("parental k-mers + F1 long reads", 43, 23.5, size = 6.0)
-
-  ## chromosome assemblies
-  chr_h <- 14
+  chr_h <- 24
   chr_w <- chr_h * dim(img_chr_p)[2] / dim(img_chr_p)[1]
-  for (i in 1:3) {
-    img_mm(img_chr_p, 8 + (i - 1) * 4.1 - chr_w / 2, 1, chr_w, chr_h)
-    img_mm(img_chr_w, 51 + (i - 1) * 4.1 - chr_w / 2, 1, chr_w, chr_h)
-  }
-  txt_mm("pink haplotype\nassembly (hap1)", 19.5, 8.5,
-         size = 6.3, hjust = "left", vjust = "centre")
-  txt_mm("white haplotype\nassembly (hap2)", 62.5, 8.5,
-         size = 6.3, hjust = "left", vjust = "centre")
-  arrow_mm(32.0, 18.0, 17.0, 15.2)
-  arrow_mm(54.0, 18.0, 58.0, 15.2)
+
+  ## parents: homozygous chromosome pairs
+  par_y <- 58
+  img_mm(img_chr_p, 20.5 - chr_w / 2, par_y, chr_w, chr_h)
+  img_mm(img_chr_p, 27.5 - chr_w / 2, par_y, chr_w, chr_h)
+  txt_mm("homozygous pink parent", 24, 55.0, size = 6.3, vjust = "top")
+  txt_mm("short reads (Illumina)", 24, 51.2, size = 6.0, vjust = "top",
+         col = "grey20")
+  img_mm(img_chr_w, 58.5 - chr_w / 2, par_y, chr_w, chr_h)
+  img_mm(img_chr_w, 65.5 - chr_w / 2, par_y, chr_w, chr_h)
+  txt_mm("homozygous white parent", 62, 55.0, size = 6.3, vjust = "top")
+  txt_mm("short reads (Illumina)", 62, 51.2, size = 6.0, vjust = "top",
+         col = "grey20")
+  txt_mm("\u00d7", 43, 70, size = 12, face = "bold")
+
+  ## single arrow from the cross to the F1 offspring
+  arrow_mm(43, 67.0, 43, 43.5, lwd = 0.6)
+
+  ## F1: one pink and one white chromosome
+  f1_y <- 19
+  img_mm(img_chr_p, 38.8 - chr_w / 2, f1_y, chr_w, chr_h)
+  img_mm(img_chr_w, 47.2 - chr_w / 2, f1_y, chr_w, chr_h)
+  txt_mm("pink F1", 43, 16.0, size = 6.3, vjust = "top")
+  txt_mm("long reads (PacBio HiFi)", 43, 12.3, size = 6.0, vjust = "top",
+         col = "grey20")
+  txt_mm("hifiasm + yak trio-binning", 43, 8.6, size = 6.3, face = "bold",
+         vjust = "top")
 
   popViewport()
   popViewport()
