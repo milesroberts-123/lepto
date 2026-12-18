@@ -3282,8 +3282,8 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   ## explicit breaks: ggplot orders breaks alphabetically ("1", "1v2", "2"),
   ## so positional labels attached white to the Fst trace and vice versa
   scale_colour_manual(values = c(`1` = col_pink, `2` = "grey45", `1v2` = "black"),
-                      breaks = c("1", "2", "1v2"),
-                      labels = c("pink", "white", "Fst"),
+                      breaks = c("1", "2"),
+                      labels = c("pink (1P)", "white (1W)"),
                       name = NULL) +
   ## integer Mb labels: "%.1f" crowded the 8 pt ticks in this narrow panel
   scale_x_continuous(breaks = seq(0, 15, 5) * 1e6,
