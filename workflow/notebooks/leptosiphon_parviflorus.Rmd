@@ -4332,7 +4332,7 @@ draw_figure1 <- function() {
   ## ---- C: study-site zoom and paired pool-seq ----------------------------
   tag_mm("C", 51, 160)
   c_mid <- c_x[1] + map_w_c / 2
-  txt_mm("Jasper Ridge study site", c_mid, 157.4, size = 6.2, face = "bold",
+  txt_mm("Jasper Ridge", c_mid, 157.4, size = 6.2, face = "bold",
          hjust = "centre", vjust = "top")
   txt_mm("4 patches \u00b7 ~1 km transect", c_mid, 155.0, size = 6.0,
          hjust = "centre", vjust = "top")
@@ -4342,25 +4342,25 @@ draw_figure1 <- function() {
                               height = unit(map_h_c, "mm"),
                               just = c("left", "bottom")))
 
-  txt_mm("Paired pool-seq", 51, 130.2, size = 6.2, face = "bold",
-         hjust = "left", vjust = "top")
+  txt_mm("Paired pool-seq", c_mid, 130.2, size = 6.2, face = "bold",
+         hjust = "centre", vjust = "top")
   pair_top <- 128.0
   pair_h <- map_w_c * dim(img_paired)[1] / dim(img_paired)[2]
   pair_bottom <- pair_top - pair_h
   img_mm(img_paired, c_x[1], pair_bottom, map_w_c, pair_h)
   for (i in 1:4) {
     cx <- c_x[1] + map_w_c * (i - 0.5) / 4
-    txt_mm(sprintf("patch %d", i), cx, pair_bottom - 1.8,
+    grid.circle(x = unit(cx, "mm"), y = unit(pair_top - 1.55, "mm"),
+                r = unit(1.35, "mm"),
+                gp = gpar(fill = "white", col = "grey15", lwd = 0.4))
+    txt_mm(i, cx, pair_top - 1.55, size = 6.5, face = "bold")
+    txt_mm(sprintf("Patch %d", i), cx, pair_bottom - 1.8,
            size = 6.0, vjust = "top")
     txt_mm(sprintf("%d pink", patches$n_pink[i]), cx, pair_bottom - 4.4,
            size = 6.0, vjust = "top")
     txt_mm(sprintf("%d white", patches$n_white[i]), cx, pair_bottom - 7.0,
            size = 6.0, vjust = "top")
   }
-  txt_mm(sprintf("Transect lengths: %s m",
-                 paste(patches$transect_m, collapse = ", ")),
-         c_x[1], 98.5, size = 6.0, col = "grey30",
-         hjust = "left", vjust = "top")
 
   ## facet-zoom connectors from the B study-site box to the C map corners
   box_lon <- c(-122.675, -121.800)
@@ -4382,34 +4382,34 @@ draw_figure1 <- function() {
                         just = c("left", "bottom")))
   tag_mm("D", 0, 88)
 
-  chr_h <- 24
+  chr_h <- 28
   chr_w <- chr_h * dim(img_chr_p)[2] / dim(img_chr_p)[1]
 
   ## parents: homozygous chromosome pairs
-  par_y <- 58
-  img_mm(img_chr_p, 20.5 - chr_w / 2, par_y, chr_w, chr_h)
-  img_mm(img_chr_p, 27.5 - chr_w / 2, par_y, chr_w, chr_h)
-  txt_mm("homozygous pink parent", 24, 55.0, size = 6.3, vjust = "top")
-  txt_mm("short reads (Illumina)", 24, 51.2, size = 6.0, vjust = "top",
+  par_y <- 55
+  img_mm(img_chr_p, 19.5 - chr_w / 2, par_y, chr_w, chr_h)
+  img_mm(img_chr_p, 26.5 - chr_w / 2, par_y, chr_w, chr_h)
+  txt_mm("Homozygous pink parent", 23, 51.6, size = 6.5, vjust = "top")
+  txt_mm("Short reads (Illumina)", 23, 47.6, size = 6.2, vjust = "top",
          col = "grey20")
-  img_mm(img_chr_w, 58.5 - chr_w / 2, par_y, chr_w, chr_h)
-  img_mm(img_chr_w, 65.5 - chr_w / 2, par_y, chr_w, chr_h)
-  txt_mm("homozygous white parent", 62, 55.0, size = 6.3, vjust = "top")
-  txt_mm("short reads (Illumina)", 62, 51.2, size = 6.0, vjust = "top",
+  img_mm(img_chr_w, 59.5 - chr_w / 2, par_y, chr_w, chr_h)
+  img_mm(img_chr_w, 66.5 - chr_w / 2, par_y, chr_w, chr_h)
+  txt_mm("Homozygous white parent", 63, 51.6, size = 6.5, vjust = "top")
+  txt_mm("Short reads (Illumina)", 63, 47.6, size = 6.2, vjust = "top",
          col = "grey20")
-  txt_mm("\u00d7", 43, 70, size = 12, face = "bold")
+  txt_mm("\u00d7", 43, 69, size = 12, face = "bold")
 
   ## single arrow from the cross to the F1 offspring
-  arrow_mm(43, 67.0, 43, 43.5, lwd = 0.6)
+  arrow_mm(43, 64.0, 43, 46.0, lwd = 0.6)
 
   ## F1: one pink and one white chromosome
-  f1_y <- 19
-  img_mm(img_chr_p, 38.8 - chr_w / 2, f1_y, chr_w, chr_h)
-  img_mm(img_chr_w, 47.2 - chr_w / 2, f1_y, chr_w, chr_h)
-  txt_mm("pink F1", 43, 16.0, size = 6.3, vjust = "top")
-  txt_mm("long reads (PacBio HiFi)", 43, 12.3, size = 6.0, vjust = "top",
+  f1_y <- 15
+  img_mm(img_chr_p, 38.0 - chr_w / 2, f1_y, chr_w, chr_h)
+  img_mm(img_chr_w, 48.0 - chr_w / 2, f1_y, chr_w, chr_h)
+  txt_mm("Pink F1", 43, 12.2, size = 6.5, vjust = "top")
+  txt_mm("Long reads (PacBio HiFi)", 43, 8.3, size = 6.2, vjust = "top",
          col = "grey20")
-  txt_mm("hifiasm + yak trio-binning", 43, 8.6, size = 6.3, face = "bold",
+  txt_mm("hifiasm + yak trio-binning", 43, 4.4, size = 6.8, face = "bold",
          vjust = "top")
 
   popViewport()
