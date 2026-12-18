@@ -3147,8 +3147,10 @@ p_models <- ggplot() +
   geom_segment(data = km_models,
                aes(x = rel_start, xend = rel_end, y = -0.42, yend = -0.42),
                colour = col_pink, linewidth = 0.9) +
+  ## labels below the panels keep the connectors' entry path to the panel
+  ## top corners clear of text
   facet_wrap(~ gene, nrow = 1, scales = "free_x",
-             labeller = as_labeller(model_labs)) +
+             strip.position = "bottom", labeller = as_labeller(model_labs)) +
   ## explicit limits: without them ggplot puts the bars on the panel edge,
   ## where they collide with the strip label
   coord_cartesian(ylim = c(-0.62, 0.30)) +
@@ -3156,9 +3158,7 @@ p_models <- ggplot() +
        caption = "exons (black)   pink-specific k-mers (pink)") +
   theme_void(base_size = 6) +
   theme(strip.text = element_text(size = 6, lineheight = 0.9,
-                                  margin = margin(0, 0, 0.6, 0)),
-        ## shaded zoom panels, matching the track boxes
-        panel.background = element_rect(fill = "grey95", colour = NA),
+                                  margin = margin(0.6, 0, 0, 0)),
         panel.border = element_rect(colour = "grey35", fill = NA,
                                     linewidth = 0.25),
         panel.spacing = unit(1.6, "mm"),
@@ -3361,8 +3361,9 @@ draw_tree_panel <- function() {
     ty <- (Ntip(tr) + 3) / 2 - seq_len(Ntip(tr))
     plot(tr, type = "phylogram", cex = 0.55, font = 1,
          edge.width = 0.7, no.margin = TRUE, label.offset = xl * 0.05,
-         ## bottom margin now carries the clade legend and the scale bar
-         x.lim = c(0, xl * 2.05), y.lim = c(-3.6, Ntip(tr) + 0.8))
+         ## bottom margin now carries the clade legend and the scale bar;
+         ## x.lim is tightened so the branches stretch across the panel
+         x.lim = c(0, xl * 1.62), y.lim = c(-2.9, Ntip(tr) + 0.45))
     tiplabels(pch = tip_pch, cex = 0.5, col = tip_stroke, bg = tip_fill)
     ## same pink dashes as panels A and C: the three copies that sit inside the
     ## pink-specific k-mer region are boxed together
@@ -3370,17 +3371,18 @@ draw_tree_panel <- function() {
     bi <- match(box_tips, tr$tip.label)
     if (all(!is.na(bi))) {
       x0 <- node.depth.edgelength(tr)[getMRCA(tr, bi)]
-      rect(x0 - xl * 0.03, min(ty[bi]) - 0.50,
-           xl * 1.78, max(ty[bi]) + 0.50,
+      ## tight frame just around the three tip labels
+      rect(x0 - xl * 0.025, min(ty[bi]) - 0.32,
+           xl * 1.46, max(ty[bi]) + 0.32,
            border = col_pink, lty = 2, lwd = 0.7, xpd = NA)
     }
 
     ## scale bar drawn directly so the units can be stated: FastTree -lg
     ## branch lengths are amino-acid substitutions per site; placed below
-    ## the tips with the clade legend
+    ## the tips under the clade legend
     sb <- signif(xl / 4, 1)
-    sb_x <- xl * 0.85
-    sb_y <- -2.85
+    sb_x <- 0.05 * xl
+    sb_y <- -2.50
     segments(sb_x, sb_y, sb_x + sb, sb_y, lwd = 0.7, xpd = NA)
     text(sb_x + sb + xl * 0.05, sb_y, labels = sprintf("%s substitutions/site", sb),
          cex = 0.50, adj = c(0, 0.5), xpd = NA)
@@ -3396,7 +3398,7 @@ draw_tree_panel <- function() {
                 hap1 = "L. parviflorus (pink)")
     ## single column below the tree; the scale bar occupies the bottom edge
     lg_x <- 0.05 * xl
-    lg_y <- c(0.30, -0.40, -1.10, -1.80)
+    lg_y <- c(0.10, -0.55, -1.20, -1.85)
     for (i in seq_along(lg)) {
       xi <- lg_x
       yi <- lg_y[i]
@@ -3510,8 +3512,7 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
   guides(fill = guide_colourbar(title.position = "top", title.hjust = 0.5,
                                 barwidth = unit(24, "mm"),
                                 barheight = unit(2.4, "mm"))) +
-  labs(x = "RNA-seq sample", y = NULL,
-       subtitle = "Expression of all MYBs in or near\ncandidate locus") +
+  labs(x = "RNA-seq sample", y = NULL) +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 6,
                                    colour = unname(lab_cols)),
@@ -3566,7 +3567,7 @@ draw_figure <- function() {
   pushViewport(viewport(x = unit(0.5, "npc") + unit(1.5, "mm"),
                         width = unit(1, "npc") - unit(3, "mm"),
                         layout = grid.layout(
-    5, 7, heights = unit(c(0.14, 0.055, 0.135, 0.02, 0.65), "npc"),
+    5, 7, heights = unit(c(0.14, 0.045, 0.155, 0.01, 0.65), "npc"),
     ## B and C keep the width their axis text needs; ~3.7 mm gutters and the
     ## tree column supply the separation
     ## 2B needs ~21 mm before its tick labels and rotated y title stop
@@ -3581,7 +3582,7 @@ draw_figure <- function() {
   W_in <- 181; H_in <- 120
   track_x0 <- 2; track_x1 <- W_in - 2
   track_panel_bottom <- H_in * (1 - 0.14) + 1.0
-  model_panel_top <- H_in * (1 - 0.14 - 0.055)
+  model_panel_top <- H_in * (1 - 0.14 - 0.045)
   facet_gap <- 1.6
   facet_w <- (track_x1 - track_x0 - 4 * facet_gap) / 5
   zl <- gff_loci_win[order(mid)]
@@ -3804,20 +3805,11 @@ p_fst <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
 
 ## ---- C: MSMC2 demographic history + genome-wide Tajima's D --------------
 
-## genome-wide four-fold Tajima's D for all eight pools; listed compactly in
-## the panel subtitle
-td_genome <- rbindlist(lapply(1:8, function(i) {
-  f <- sprintf("../results/vg/hap2_vs_hap1/%d/diversity/four/grenedalf_results_genome_diversity.csv", i)
-  if (!file.exists(f)) return(NULL)
-  x <- fread(f)
-  col <- grep("tajimas_d$", names(x), value = TRUE)[1]
-  data.table(pool = i, tajimas_d = x[[col]][1])
-}))[order(pool)]
-td1 <- td_genome$tajimas_d[td_genome$pool == 1]
-td_lines <- split(sprintf("%d: %s", td_genome$pool,
-                          gsub("-", "\u2212", sprintf("%.2f", td_genome$tajimas_d))),
-                  ceiling(seq_len(nrow(td_genome)) / 4))
-td_sub <- paste(c("Tajima's D (4-fold genome-wide)", unlist(td_lines)), collapse = "\n")
+## genome-wide four-fold Tajima's D for pool 1
+td_genome <- fread("../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_genome_diversity.csv")
+td1 <- td_genome[[grep("tajimas_d$", names(td_genome), value = TRUE)[1]]][1]
+td_sub <- sprintf("Tajima's D (pool 1, 4-fold genome-wide): %s",
+                  gsub("-", "\u2212", sprintf("%.2f", td1)))
 
 ## point estimate plus a stepped block-bootstrap envelope for the genome-wide
 ## callable mask; scaling matches the standalone msmc2 chunk (mu, gen)
