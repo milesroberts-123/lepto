@@ -3072,12 +3072,14 @@ p_a <- ggplot() +
            label = "no pink-specific k-mers", size = 2.1,
            colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
-                     limits = zoom, expand = c(0, 0)) +
+                     limits = zoom, expand = c(0, 0), position = "top") +
   coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
-  labs(x = NULL, y = NULL) +
+  labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
   theme_void(base_size = 8) +
   theme(axis.text.x = element_text(size = 8),
+        axis.title.x = element_text(size = 8),
         axis.line.x = element_line(linewidth = 0.25),
+        axis.line.x.top = element_line(linewidth = 0.25),
         plot.margin = margin(1, 2, 1, 2, "mm"))
 
 ## ---- A insets: gene models with their pink-specific k-mers -------------
@@ -3509,7 +3511,7 @@ p_expr <- ggplot(expr_long, aes(x = lab, y = gene, fill = lg)) +
                                 barwidth = unit(24, "mm"),
                                 barheight = unit(2.4, "mm"))) +
   labs(x = "RNA-seq sample", y = NULL,
-       subtitle = "Expression of all MYBs in or near candidate locus") +
+       subtitle = "Expression of all MYBs in or near\ncandidate locus") +
   pub_theme +
   theme(axis.text.x = element_text(angle = 90, hjust = 1, vjust = 0.5, size = 6,
                                    colour = unname(lab_cols)),
@@ -3579,7 +3581,7 @@ draw_figure <- function() {
   ## (including axis labels) sit on top.
   W_in <- 181; H_in <- 120
   track_x0 <- 2; track_x1 <- W_in - 2
-  track_panel_bottom <- H_in - 0.16 * H_in + 4.4
+  track_panel_bottom <- H_in - 0.16 * H_in + 1.0
   model_panel_top <- H_in - 0.16 * H_in - 6.0
   facet_gap <- 1.6
   facet_w <- (track_x1 - track_x0 - 4 * facet_gap) / 5
@@ -3598,13 +3600,6 @@ draw_figure <- function() {
   }
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
-  ## track name centred over panel A, drawn in the cell so the y-scale of the
-  ## k-mer track cannot push it out of the panel
-  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 1:7))
-  grid.text("pink haplotype scaffold 25 (Mb)", x = unit(0.5, "npc"),
-            y = unit(1, "npc") - unit(2.8, "mm"),
-            gp = gpar(fontsize = 8, col = "black"))
-  popViewport()
   print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:7))
   ## clip="off": the rotated 2B y title is drawn outside the cell and was being
   ## cut off at the panel edge
@@ -3890,7 +3885,7 @@ if (!file.exists(msmc_f)) {
     labs(x = "years ago", y = "Ne", subtitle = td_sub) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-          legend.position = c(0.97, 0.93), legend.justification = c(1, 1),
+          legend.position = c(0.97, 0.06), legend.justification = c(1, 0),
           legend.text = element_text(size = 6.5),
           legend.key.width = unit(4.5, "mm"),
           legend.background = element_blank(),
@@ -3965,7 +3960,7 @@ p_cds <- if (nrow(cds_pi1) < 50) {
     geom_point(alpha = 0.3, size = 0.7) +
     geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
                 formula = y ~ x) +
-    labs(x = "CDS density (pool 1)", y = "\u03c04",
+    labs(x = "CDS density", y = "\u03c04",
          subtitle = corr_sub(e_stats_cds, nrow(cds_pi1))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
@@ -4120,10 +4115,10 @@ nj_pi  <- ape::nj(as.dist(pi_wide))
 
 draw_nj <- function() {
   par(mfrow = c(1, 2), mar = c(2, 1, 2, 1))
-  plot(nj_pi, type = "unrooted", main = "\u03c04 divergence (between)",
-       cex = 0.8, edge.width = 0.8, no.margin = FALSE)
-  plot(nj_fst, type = "unrooted", main = "Fst (four-fold)",
-       cex = 0.8, edge.width = 0.8, no.margin = FALSE)
+  plot(nj_pi, type = "phylogram", main = "Neighbor-joining: \u03c04 between",
+       cex = 0.85, edge.width = 0.9, cex.main = 1, font.main = 1)
+  plot(nj_fst, type = "phylogram", main = "Neighbor-joining: Fst",
+       cex = 0.85, edge.width = 0.9, cex.main = 1, font.main = 1)
 }
 
 sup_file <- file.path(fig3_dir, "supplementary_nj_trees.pdf")
