@@ -3066,15 +3066,15 @@ p_a <- ggplot() +
                aes(x = start, xend = end, y = 0, yend = 0),
                linewidth = 1.8, colour = col_pink) +
   annotate("text", x = zoom[1] + diff(zoom) * 0.18, y = 0.22,
-           label = "no pink-specific k-mers", size = 2.1,
+           label = "No pink-specific k-mers", size = 2.1,
            colour = "grey45", fontface = "italic") +
   annotate("text", x = zoom[2] - diff(zoom) * 0.18, y = 0.22,
-           label = "no pink-specific k-mers", size = 2.1,
+           label = "No pink-specific k-mers", size = 2.1,
            colour = "grey45", fontface = "italic") +
   scale_x_continuous(labels = function(x) sprintf("%.1f", x / 1e6),
                      limits = zoom, expand = c(0, 0), position = "top") +
   coord_cartesian(ylim = c(-0.12, 0.60), clip = "off") +
-  labs(x = "pink haplotype scaffold 25 (Mb)", y = NULL) +
+  labs(x = "Pink haplotype scaffold 25 (Mb)", y = NULL) +
   theme_void(base_size = 8) +
   theme(axis.text.x = element_text(size = 8),
         axis.title.x = element_text(size = 8),
@@ -3216,7 +3216,7 @@ p_dot <- if (is.null(dot_df)) {
     coord_cartesian(xlim = c(250, max(c(dot_df$y0, dot_df$y1)) + 2)) +
     ## two lines: at 8 pt the single-line title is wider than the 24 mm panel
     ## and was clipped at the page edge
-    labs(x = "white scaffold 2\n(Mb)", y = "pink scaffold 25 (Mb)",
+    labs(x = "White scaffold 2\n(Mb)", y = "Pink scaffold 25 (Mb)",
          subtitle = sprintf("\u22651 kb, MAPQ\u22651\n%.0f\u2013%.0f Mb",
                             250, max(c(dot_df$y0, dot_df$y1)))) +
     pub_theme +
@@ -3283,13 +3283,13 @@ p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)
   ## so positional labels attached white to the Fst trace and vice versa
   scale_colour_manual(values = c(`1` = col_pink, `2` = "grey45", `1v2` = "black"),
                       breaks = c("1", "2"),
-                      labels = c("pink (1P)", "white (1W)"),
+                      labels = c("Pink (1P)", "White (1W)"),
                       name = NULL) +
   ## integer Mb labels: "%.1f" crowded the 8 pt ticks in this narrow panel
   scale_x_continuous(breaks = seq(0, 15, 5) * 1e6,
                      labels = function(x) sprintf("%.0f", x / 1e6)) +
   ## two lines: the panel is narrow, and the full name on one line overflows it
-  labs(x = "pink haplotype\nscaffold 25 (Mb)", y = NULL) +
+  labs(x = "Pink haplotype\nscaffold 25 (Mb)", y = NULL) +
   pub_theme +
   theme(strip.text = element_text(size = 8, margin = margin(0, 0, 0, 0)),
         axis.text = element_text(size = 8),
@@ -3440,8 +3440,8 @@ expr_long[, lab := factor(lab, levels = lab_order)]
 ## flanking copies that sit outside it
 expr_long[, region := factor(
   ifelse(gene %in% c("g166507", "g166636", "g166640", "g166644"),
-         "in pink-specific k-mer region", "outside region"),
-  levels = c("outside region", "in pink-specific k-mer region"))]
+         "In pink-specific k-mer region", "Outside region"),
+  levels = c("Outside region", "In pink-specific k-mer region"))]
 lab_cols <- unique(expr_long[, .(lab, col = ifelse(color == "P", col_pink, "grey40"))])
 lab_cols <- setNames(lab_cols$col, as.character(lab_cols$lab))[levels(expr_long$lab)]
 ## bold vertical rules between the four tissue x colour blocks
@@ -3606,7 +3606,7 @@ draw_figure <- function() {
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   print(p_models, vp = viewport(layout.pos.row = 3, layout.pos.col = 1:7))
   ## 2A legend in the top-right corner of the panel
-  grid.text("exons (black)   introns (grey)   pink-specific k-mers (pink)",
+  grid.text("Exons (black)   introns (grey)   pink-specific k-mers (pink)",
             x = unit(1, "npc") - unit(1, "mm"),
             y = unit(1, "npc") - unit(1, "mm"),
             just = c("right", "top"),
