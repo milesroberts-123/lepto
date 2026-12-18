@@ -4202,7 +4202,7 @@ max_bin <- max(occ_bins$n)
 xlim_b <- c(-125, -104.5)
 ylim_b <- c(22, 42.3)
 ratio_b <- 1 / cos(mean(ylim_b) * pi / 180)
-map_w_b <- 47
+map_w_b <- 42
 map_h_b <- map_w_b * ratio_b * diff(ylim_b) / diff(xlim_b)
 
 p_map <- ggplot() +
@@ -4235,7 +4235,7 @@ patches <- data.table(
 xlim_c <- c(-122.2265, -122.2148)
 ylim_c <- c(37.4012, 37.4060)
 ratio_c <- 1 / cos(mean(patches$lat) * pi / 180)
-map_w_c <- 37
+map_w_c <- 42
 map_h_c <- map_w_c * ratio_c * diff(ylim_c) / diff(xlim_c)
 
 scale_bar_deg <- 500 / (111320 * cos(mean(patches$lat) * pi / 180))
@@ -4245,11 +4245,6 @@ sb_y  <- ylim_c[1] + 0.00040
 p_site <- ggplot() +
   geom_path(data = patches, aes(lon, lat),
             colour = "grey45", linewidth = 0.35) +
-  geom_point(data = patches, aes(lon, lat),
-             shape = 21, size = 1.9, stroke = 0.4,
-             fill = "white", colour = "black") +
-  geom_text(data = patches, aes(lon, lat, label = patch),
-            size = 2.0, fontface = "bold") +
   annotate("segment", x = sb_x0, xend = sb_x0 + scale_bar_deg,
            y = sb_y, yend = sb_y, linewidth = 0.45) +
   annotate("text", x = sb_x0 + scale_bar_deg / 2, y = sb_y + 0.00025,
@@ -4292,7 +4287,7 @@ tag_mm <- function(lbl, x, y) {
 
 ## ---- panel layout (page coordinates, mm) --------------------------------
 page_w <- 90; page_h <- 199
-b_x <- c(2, 49); c_x <- c(51, 88)
+b_x <- c(2, 44); c_x <- c(46, 88)
 b_map_top <- 152.3; b_map_bottom <- b_map_top - map_h_b
 c_map_top <- 152.3; c_map_bottom <- c_map_top - map_h_c
 
@@ -4334,7 +4329,7 @@ draw_figure1 <- function() {
          size = 6.0, hjust = "right", vjust = "top")
 
   ## ---- C: study-site zoom and paired pool-seq ----------------------------
-  tag_mm("C", 51, 160)
+  tag_mm("C", c_x[1], 160)
   c_mid <- c_x[1] + map_w_c / 2
   txt_mm("Jasper Ridge", c_mid, 157.4, size = 6.2, face = "bold",
          hjust = "centre", vjust = "top")
@@ -4345,30 +4340,39 @@ draw_figure1 <- function() {
                               width = unit(map_w_c, "mm"),
                               height = unit(map_h_c, "mm"),
                               just = c("left", "bottom")))
+  ## map points use the same numbered badges as the pool-seq circles above
+  map_bx <- c_x[1] + (patches$lon - xlim_c[1]) / diff(xlim_c) * map_w_c
+  map_by <- c_map_bottom + (patches$lat - ylim_c[1]) / diff(ylim_c) * map_h_c
+  for (i in 1:4) {
+    grid.circle(x = unit(map_bx[i], "mm"), y = unit(map_by[i], "mm"),
+                r = unit(1.35, "mm"),
+                gp = gpar(fill = "white", col = "grey15", lwd = 0.4))
+    txt_mm(i, map_bx[i], map_by[i], size = 6.5, face = "bold")
+  }
 
-  txt_mm("Paired pool-seq", c_mid, 132.6, size = 6.2, face = "bold",
+  txt_mm("Paired pool-seq", c_mid, 129.2, size = 6.2, face = "bold",
          hjust = "centre", vjust = "top")
-  pair_top <- 125.8
+  pair_top <- 122.6
   pair_h <- map_w_c * dim(img_paired)[1] / dim(img_paired)[2]
   pair_bottom <- pair_top - pair_h
   img_mm(img_paired, c_x[1], pair_bottom, map_w_c, pair_h)
-  tube_off <- 0.0305 * map_w_c
+  lab_off <- 2.55
   for (i in 1:4) {
     cx <- c_x[1] + map_w_c * (i - 0.5) / 4
-    ## numbered badge above each pool-seq circle, matching the map points
+    ## numbered badge above each pool-seq circle
     grid.circle(x = unit(cx, "mm"), y = unit(pair_top + 1.75, "mm"),
                 r = unit(1.35, "mm"),
                 gp = gpar(fill = "white", col = "grey15", lwd = 0.4))
     txt_mm(i, cx, pair_top + 1.75, size = 6.5, face = "bold")
     ## left tube = pink, right tube = white
-    txt_mm(sprintf("%dP", i), cx - tube_off, pair_bottom - 2.5,
-           size = 6.0, face = "bold", rot = 90)
-    txt_mm(sprintf("%dW", i), cx + tube_off, pair_bottom - 2.5,
-           size = 6.0, face = "bold", rot = 90)
-    txt_mm(sprintf("n=%d", patches$n_pink[i]), cx - tube_off,
-           pair_bottom - 7.8, size = 6.0, rot = 90)
-    txt_mm(sprintf("n=%d", patches$n_white[i]), cx + tube_off,
-           pair_bottom - 7.8, size = 6.0, rot = 90)
+    txt_mm(sprintf("%dP", i), cx - lab_off, pair_bottom - 1.7,
+           size = 6.0, face = "bold", vjust = "top")
+    txt_mm(sprintf("%dW", i), cx + lab_off, pair_bottom - 1.7,
+           size = 6.0, face = "bold", vjust = "top")
+    txt_mm(sprintf("n=%d", patches$n_pink[i]), cx - lab_off,
+           pair_bottom - 4.3, size = 6.0, vjust = "top")
+    txt_mm(sprintf("n=%d", patches$n_white[i]), cx + lab_off,
+           pair_bottom - 4.3, size = 6.0, vjust = "top")
   }
 
   ## facet-zoom connectors from the B study-site box to the C map corners
