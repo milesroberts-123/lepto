@@ -3347,6 +3347,12 @@ tr$tip.label <- sub("\\.(t1|[0-9]+)$", "", tr$tip.label)
 ## gene IDs only: the species names live in the legend and the glyph colours,
 ## and the "(species)" suffix pushed the labels into the dS brace block
 tr$tip.label <- sub("^[a-z0-9]+[._]", "", tr$tip.label)
+## common Arabidopsis gene names with locus identifiers in parentheses
+ath_common <- c(AT1G56650 = "PAP1", AT1G66370 = "MYB113",
+                AT1G66380 = "MYB114", AT1G66390 = "PAP2")
+ath_hit <- tr$tip.label %in% names(ath_common)
+tr$tip.label[ath_hit] <- sprintf("%s (%s)", ath_common[tr$tip.label[ath_hit]],
+                                 tr$tip.label[ath_hit])
 
 draw_tree_panel <- function() {
   g <- grid.grabExpr(gridGraphics::grid.echo(function() {
