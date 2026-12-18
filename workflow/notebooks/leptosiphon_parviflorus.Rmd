@@ -4369,9 +4369,15 @@ draw_figure1 <- function() {
            size = 6.0, face = "bold", vjust = "top")
     txt_mm(sprintf("%dW", i), cx + lab_off, pair_bottom - 1.7,
            size = 6.0, face = "bold", vjust = "top")
-    txt_mm(sprintf("n=%d", patches$n_pink[i]), cx - lab_off,
+  }
+  ## single n= header on the left, then the per-pool sample sizes
+  txt_mm("n=", 45.0, pair_bottom - 4.3, size = 6.0,
+         hjust = "left", vjust = "top")
+  for (i in 1:4) {
+    cx <- c_x[1] + map_w_c * (i - 0.5) / 4
+    txt_mm(sprintf("%d", patches$n_pink[i]), cx - lab_off + 0.3,
            pair_bottom - 4.3, size = 6.0, vjust = "top")
-    txt_mm(sprintf("n=%d", patches$n_white[i]), cx + lab_off,
+    txt_mm(sprintf("%d", patches$n_white[i]), cx + lab_off + 0.3,
            pair_bottom - 4.3, size = 6.0, vjust = "top")
   }
 
@@ -4420,8 +4426,8 @@ draw_figure1 <- function() {
   img_mm(img_chr_p, 38.0 - chr_w / 2, f1_y, chr_w, chr_h)
   img_mm(img_chr_w, 48.0 - chr_w / 2, f1_y, chr_w, chr_h)
   txt_mm("Pink F1", 43, 12.2, size = 6.5, vjust = "top")
-  txt_mm("Long reads (PacBio HiFi)", 43, 8.3, size = 6.2, vjust = "top",
-         col = "grey20")
+  txt_mm("Long reads (PacBio HiFi) + Hi-C", 43, 8.3, size = 6.2,
+         vjust = "top", col = "grey20")
   txt_mm("hifiasm + yak trio-binning", 43, 4.4, size = 6.8, face = "bold",
          vjust = "top")
 
