@@ -3566,7 +3566,7 @@ draw_figure <- function() {
   pushViewport(viewport(x = unit(0.5, "npc") + unit(1.5, "mm"),
                         width = unit(1, "npc") - unit(3, "mm"),
                         layout = grid.layout(
-    4, 7, heights = unit(c(0.16, 0.16, 0.03, 0.65), "npc"),
+    5, 7, heights = unit(c(0.14, 0.055, 0.135, 0.02, 0.65), "npc"),
     ## B and C keep the width their axis text needs; ~3.7 mm gutters and the
     ## tree column supply the separation
     ## 2B needs ~21 mm before its tick labels and rotated y title stop
@@ -3576,13 +3576,12 @@ draw_figure <- function() {
     widths = unit(c(0.130, 0.020, 0.144, 0.020, 0.234, 0.020, 0.432), "npc"))))
 
   ## facet_zoom-style connector lines from each track zoom box to the top
-  ## corners of its gene-model facet. Positions are in mm within the inner
-  ## layout viewport (181 x 120 mm); drawn before the panels so the grobs
-  ## (including axis labels) sit on top.
+  ## corners of its gene-model facet strip. They end above the strip labels
+  ## (in the dedicated connector band) so they never strike through the text.
   W_in <- 181; H_in <- 120
   track_x0 <- 2; track_x1 <- W_in - 2
-  track_panel_bottom <- H_in - 0.16 * H_in + 1.0
-  model_panel_top <- H_in - 0.16 * H_in - 6.0
+  track_panel_bottom <- H_in * (1 - 0.14) + 1.0
+  model_panel_top <- H_in * (1 - 0.14 - 0.055)
   facet_gap <- 1.6
   facet_w <- (track_x1 - track_x0 - 4 * facet_gap) / 5
   zl <- gff_loci_win[order(mid)]
@@ -3600,16 +3599,16 @@ draw_figure <- function() {
   }
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
-  print(p_models, vp = viewport(layout.pos.row = 2, layout.pos.col = 1:7))
+  print(p_models, vp = viewport(layout.pos.row = 3, layout.pos.col = 1:7))
   ## clip="off": the rotated 2B y title is drawn outside the cell and was being
   ## cut off at the panel edge
-  print(p_dot,  vp = viewport(layout.pos.row = 4, layout.pos.col = 1, clip = "off"))
-  print(p_scan, vp = viewport(layout.pos.row = 4, layout.pos.col = 3, clip = "off"))
-  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 5))
+  print(p_dot,  vp = viewport(layout.pos.row = 5, layout.pos.col = 1, clip = "off"))
+  print(p_scan, vp = viewport(layout.pos.row = 5, layout.pos.col = 3, clip = "off"))
+  pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 5))
   draw_tree_panel()
   popViewport()
   ## print.gtable does not forward vp, so the viewport is pushed explicitly
-  pushViewport(viewport(layout.pos.row = 4, layout.pos.col = 7))
+  pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 7))
   grid.draw(p_expr_icons)
   popViewport()
 
