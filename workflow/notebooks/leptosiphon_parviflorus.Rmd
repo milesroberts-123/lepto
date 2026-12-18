@@ -3574,7 +3574,7 @@ draw_figure <- function() {
     ## colliding; the tree gives the difference back
     ## 2B needs 24 mm: rotated 8 pt title + tick labels + a usable panel do not
     ## fit in 21 mm, and the overflow was what clipped the title
-    widths = unit(c(0.130, 0.020, 0.144, 0.020, 0.234, 0.020, 0.432), "npc"))))
+    widths = unit(c(0.165, 0.020, 0.181, 0.020, 0.234, 0.020, 0.360), "npc"))))
 
   ## facet_zoom-style connector lines from each track zoom box to the top
   ## corners of its gene-model facet strip. They end above the strip labels
@@ -3617,9 +3617,9 @@ draw_figure <- function() {
                                        gp = gpar(fontsize = 9, fontface = "bold"))
   tag("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag("B", unit(0, "npc"),     unit(0.66, "npc") - unit(1, "mm"))
-  tag("C", unit(0.155, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("D", unit(0.314, "npc"), unit(0.66, "npc") - unit(1, "mm"))
-  tag("E", unit(0.568, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("C", unit(0.185, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("D", unit(0.386, "npc"), unit(0.66, "npc") - unit(1, "mm"))
+  tag("E", unit(0.640, "npc"), unit(0.66, "npc") - unit(1, "mm"))
 
   popViewport()
 }
