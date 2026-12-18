@@ -3154,16 +3154,13 @@ p_models <- ggplot() +
   ## explicit limits: without them ggplot puts the bars on the panel edge,
   ## where they collide with the strip label
   coord_cartesian(ylim = c(-0.62, 0.30)) +
-  labs(x = NULL, y = NULL,
-       caption = "exons (black)   pink-specific k-mers (pink)") +
+  labs(x = NULL, y = NULL) +
   theme_void(base_size = 6) +
   theme(strip.text = element_text(size = 6, lineheight = 0.9,
                                   margin = margin(0.6, 0, 0, 0)),
         panel.border = element_rect(colour = "grey35", fill = NA,
                                     linewidth = 0.25),
         panel.spacing = unit(1.6, "mm"),
-        plot.caption = element_text(size = 6, colour = "grey40", hjust = 1),
-        plot.caption.position = "plot",
         plot.margin = margin(0, 2, 0, 2, "mm"))
 
 ## ---- B: scaffold_25 vs hap2 dotplot -------------------------------------
@@ -3602,6 +3599,13 @@ draw_figure <- function() {
 
   print(p_a,      vp = viewport(layout.pos.row = 1, layout.pos.col = 1:7))
   print(p_models, vp = viewport(layout.pos.row = 3, layout.pos.col = 1:7))
+  ## 2A legend in the top-right corner of the panel
+  grid.text("exons (black)   introns (grey)   pink-specific k-mers (pink)",
+            x = unit(1, "npc") - unit(1, "mm"),
+            y = unit(1, "npc") - unit(1, "mm"),
+            just = c("right", "top"),
+            gp = gpar(fontsize = 6, col = "grey40",
+                      fontfamily = "Helvetica"))
   ## clip="off": the rotated 2B y title is drawn outside the cell and was being
   ## cut off at the panel edge
   print(p_dot,  vp = viewport(layout.pos.row = 5, layout.pos.col = 1, clip = "off"))
