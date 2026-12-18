@@ -4125,6 +4125,333 @@ cat("wrote", sup_file, "\n")
 
 ```
 
+```{r main_figure_1}
+# Composite figure 1: 90 x 199 mm single-column overview.
+#
+#   A  pink and white flower morphs
+#   B  research-grade GBIF records within the WCVP native range
+#   C  Jasper Ridge study site and paired pool-seq design
+#   D  trio-binning: parental short reads, F1 long reads, hifiasm + yak
+
+fig1_dir <- file.path("../../results/by-date", today)
+dir.create(fig1_dir, showWarnings = FALSE, recursive = TRUE)
+fig1_file <- file.path(fig1_dir, "main_figure_1.pdf")
+
+## ---- assets -------------------------------------------------------------
+asset_dir <- "../../docs/assets/figure1"
+img_pink   <- png::readPNG(file.path(asset_dir, "flower_pink.png"))
+img_white  <- png::readPNG(file.path(asset_dir, "flower_white.png"))
+img_chr_p  <- png::readPNG(file.path(asset_dir, "chromosome_pink.png"))
+img_chr_w  <- png::readPNG(file.path(asset_dir, "chromosome_white.png"))
+img_paired <- png::readPNG(file.path(asset_dir, "paired_pool_seq.png"))
+
+## ---- range map data -----------------------------------------------------
+wcvp_pts <- as.data.table(jsonlite::fromJSON(
+  file.path(asset_dir, "wcvp_native_zones.json"), simplifyDataFrame = TRUE))
+wcvp_pts[, group := paste(zone, poly, sep = "_")]
+
+## research-grade records in the cached GBIF pull carry
+## basisOfRecord == "HUMAN_OBSERVATION"; keep those within the two WCVP
+## native-range botanical countries (California, Mexico Northwest)
+occ_raw <- as.data.table(readRDS(
+  "../../results/by-date/range_map/leptosiphon_parviflorus_gbif_all.rds"))
+occ <- occ_raw[basisOfRecord == "HUMAN_OBSERVATION" &
+               is.finite(decimalLongitude) & is.finite(decimalLatitude)]
+
+in_ring <- function(px, py, x, y) {
+  inside <- rep(FALSE, length(px))
+  j <- length(x)
+  for (i in seq_along(x)) {
+    xi <- x[i]; yi <- y[i]; xj <- x[j]; yj <- y[j]
+    cond <- ((yi > py) != (yj > py)) &
+      (px < (xj - xi) * (py - yi) / (yj - yi) + xi)
+    inside <- xor(inside, cond)
+    j <- i
+  }
+  inside
+}
+
+occ[, in_wcvp := FALSE]
+for (g in unique(wcvp_pts$group)) {
+  if (all(occ$in_wcvp)) break
+  d <- wcvp_pts[group == g]
+  occ[!in_wcvp, in_wcvp := in_ring(decimalLongitude, decimalLatitude,
+                                    d$long, d$lat)]
+}
+occ <- occ[in_wcvp]
+n_gbif <- nrow(occ)
+
+## binned density for the range map
+binw <- 0.2
+occ_bins <- occ[, .(n = .N),
+                by = .(lon = floor(decimalLongitude / binw) * binw + binw / 2,
+                       lat = floor(decimalLatitude / binw) * binw + binw / 2)]
+max_bin <- max(occ_bins$n)
+
+## ---- range map geometry -------------------------------------------------
+xlim_b <- c(-125, -104.5)
+ylim_b <- c(22, 42.3)
+ratio_b <- 1 / cos(mean(ylim_b) * pi / 180)
+map_w_b <- 47
+map_h_b <- map_w_b * ratio_b * diff(ylim_b) / diff(xlim_b)
+
+p_map <- ggplot() +
+  geom_polygon(data = wcvp_pts,
+               aes(long, lat, group = group),
+               fill = "#F4E9F0", colour = "grey65", linewidth = 0.12) +
+  geom_tile(data = occ_bins,
+            aes(lon, lat, fill = sqrt(n)),
+            width = binw, height = binw) +
+  scale_fill_gradient(low = "#FBE4EC", high = "#8B0033",
+                      limits = c(0, sqrt(max_bin)), guide = "none") +
+  annotate("rect",
+           xmin = -122.675, xmax = -121.800,
+           ymin = 37.000, ymax = 37.800,
+           fill = NA, colour = "grey15", linewidth = 0.35) +
+  coord_fixed(ratio = ratio_b, xlim = xlim_b, ylim = ylim_b,
+              expand = FALSE, clip = "off") +
+  theme_void() +
+  theme(plot.margin = margin(0, 0, 0, 0))
+
+## ---- study-site zoom ----------------------------------------------------
+patches <- data.table(
+  patch = 1:4,
+  lat = c(37.405242, 37.402268, 37.402161, 37.402007),
+  lon = c(-122.225395, -122.218859, -122.217964, -122.215554),
+  transect_m = c(30L, 25L, 25L, 25L),
+  n_pink = c(25L, 25L, 25L, 25L),
+  n_white = c(4L, 25L, 25L, 25L)
+)
+xlim_c <- c(-122.2265, -122.2148)
+ylim_c <- c(37.4012, 37.4060)
+ratio_c <- 1 / cos(mean(patches$lat) * pi / 180)
+map_w_c <- 37
+map_h_c <- map_w_c * ratio_c * diff(ylim_c) / diff(xlim_c)
+
+patch_labs <- data.table(
+  lon = c(-122.2257, -122.21945, -122.217964, -122.21535),
+  lat = c(37.40565, 37.40295, 37.40155, 37.40265),
+  label = c("1", "2", "3", "4")
+)
+
+scale_bar_deg <- 500 / (111320 * cos(mean(patches$lat) * pi / 180))
+sb_x0 <- xlim_c[1] + 0.00065
+sb_y  <- ylim_c[1] + 0.00040
+
+p_site <- ggplot() +
+  geom_path(data = patches, aes(lon, lat),
+            colour = "grey45", linewidth = 0.35) +
+  geom_point(data = patches, aes(lon, lat),
+             shape = 21, size = 1.1, stroke = 0.4,
+             fill = "white", colour = "black") +
+  geom_text(data = patch_labs, aes(lon, lat, label = label),
+            size = 2.1, fontface = "bold") +
+  annotate("segment", x = sb_x0, xend = sb_x0 + scale_bar_deg,
+           y = sb_y, yend = sb_y, linewidth = 0.45) +
+  annotate("text", x = sb_x0 + scale_bar_deg / 2, y = sb_y + 0.00025,
+           label = "500 m", size = 2.0) +
+  coord_fixed(ratio = ratio_c, xlim = xlim_c, ylim = ylim_c,
+              expand = FALSE, clip = "off") +
+  theme_void() +
+  theme(plot.margin = margin(0, 0, 0, 0),
+        panel.border = element_rect(fill = NA, colour = "grey35",
+                                    linewidth = 0.25))
+
+## ---- drawing helpers ----------------------------------------------------
+txt_mm <- function(label, x, y, size = 6.3, face = "plain",
+                   hjust = "centre", vjust = "centre", col = "black",
+                   fontface = NULL) {
+  if (!is.null(fontface)) face <- fontface
+  grid.text(label, x = unit(x, "mm"), y = unit(y, "mm"),
+            just = c(hjust, vjust),
+            gp = gpar(fontsize = size, fontface = face, col = col,
+                      fontfamily = "Helvetica"))
+}
+img_mm <- function(img, x0, y0, w, h) {
+  grid.raster(img, x = unit(x0 + w / 2, "mm"),
+              y = unit(y0 + h / 2, "mm"),
+              width = unit(w, "mm"), height = unit(h, "mm"),
+              just = "centre", interpolate = TRUE)
+}
+arrow_mm <- function(x0, y0, x1, y1, col = "grey30", lwd = 0.55,
+                     length_mm = 1.2) {
+  grid.lines(x = unit(c(x0, x1), "mm"), y = unit(c(y0, y1), "mm"),
+             arrow = arrow(type = "open", angle = 20,
+                           length = unit(length_mm, "mm")),
+             gp = gpar(col = col, lwd = lwd))
+}
+tag_mm <- function(lbl, x, y) {
+  grid.text(lbl, x = unit(x, "mm"), y = unit(y, "mm"),
+            just = c("left", "top"),
+            gp = gpar(fontsize = 9, fontface = "bold"))
+}
+
+## ---- panel layout (page coordinates, mm) --------------------------------
+page_w <- 90; page_h <- 199
+b_x <- c(2, 49); c_x <- c(51, 88)
+b_map_top <- 152.3; b_map_bottom <- b_map_top - map_h_b
+c_map_top <- 152.3; c_map_bottom <- c_map_top - map_h_c
+
+draw_figure1 <- function() {
+  grid.newpage()
+  pushViewport(viewport(width = unit(page_w, "mm"),
+                        height = unit(page_h, "mm")))
+
+  ## ---- A: flower photos --------------------------------------------------
+  tag_mm("A", 2, page_h - 1)
+  ph_w <- 38; ph_h <- 28.5
+  ph_x1 <- 6; ph_x2 <- 6 + ph_w + 2
+  ph_y <- 166.5
+  img_mm(img_pink,  ph_x1, ph_y, ph_w, ph_h)
+  img_mm(img_white, ph_x2, ph_y, ph_w, ph_h)
+  txt_mm("pink",  ph_x1, ph_y - 1.3, size = 7, hjust = "left", vjust = "top")
+  txt_mm("white", ph_x2, ph_y - 1.3, size = 7, hjust = "left", vjust = "top")
+
+  ## ---- B: range map -----------------------------------------------------
+  tag_mm("B", 2, 160)
+  txt_mm("Leptosiphon parviflorus", 2, 157.4, size = 6.2, face = "italic",
+         hjust = "left", vjust = "top")
+  txt_mm(sprintf("research-grade GBIF (n = %s)",
+                 format(n_gbif, big.mark = ",")),
+         2, 155.0, size = 6.0, hjust = "left", vjust = "top")
+  print(p_map, vp = viewport(x = unit(b_x[1], "mm"),
+                             y = unit(b_map_bottom, "mm"),
+                             width = unit(map_w_b, "mm"),
+                             height = unit(map_h_b, "mm"),
+                             just = c("left", "bottom")))
+
+  ## horizontal colourbar for binned GBIF records
+  cb_cols <- colorRampPalette(c("#FBE4EC", "#8B0033"))(100)
+  cb_rgb <- col2rgb(cb_cols) / 255
+  cb_arr <- array(as.numeric(t(cb_rgb)), dim = c(1, 100, 3))
+  cb_x0 <- 16; cb_w <- 24; cb_y0 <- 95.1; cb_h <- 1.8
+  grid.raster(cb_arr,
+              x = unit(cb_x0 + cb_w / 2, "mm"),
+              y = unit(cb_y0 + cb_h / 2, "mm"),
+              width = unit(cb_w, "mm"), height = unit(cb_h, "mm"),
+              just = "centre", interpolate = FALSE)
+  txt_mm("GBIF records", 2, cb_y0 + cb_h / 2, size = 6.0,
+         hjust = "left", vjust = "centre")
+  txt_mm("0", cb_x0, cb_y0 - 0.4, size = 6.0, hjust = "left", vjust = "top")
+  txt_mm(format(max_bin, big.mark = ","), cb_x0 + cb_w, cb_y0 - 0.4,
+         size = 6.0, hjust = "right", vjust = "top")
+
+  ## ---- C: study-site zoom and paired pool-seq ----------------------------
+  tag_mm("C", 51, 160)
+  txt_mm("Jasper Ridge study site", 51, 157.4, size = 6.2, face = "bold",
+         hjust = "left", vjust = "top")
+  txt_mm("4 patches \u00b7 ~1 km transect", 51, 155.0, size = 6.0,
+         hjust = "left", vjust = "top")
+  print(p_site, vp = viewport(x = unit(c_x[1], "mm"),
+                              y = unit(c_map_bottom, "mm"),
+                              width = unit(map_w_c, "mm"),
+                              height = unit(map_h_c, "mm"),
+                              just = c("left", "bottom")))
+
+  txt_mm("Paired pool-seq", 51, 130.2, size = 6.2, face = "bold",
+         hjust = "left", vjust = "top")
+  pair_top <- 128.0
+  pair_h <- map_w_c * dim(img_paired)[1] / dim(img_paired)[2]
+  pair_bottom <- pair_top - pair_h
+  img_mm(img_paired, c_x[1], pair_bottom, map_w_c, pair_h)
+  for (i in 1:4) {
+    cx <- c_x[1] + map_w_c * (i - 0.5) / 4
+    txt_mm(sprintf("patch %d", i), cx, pair_bottom - 1.8,
+           size = 6.0, vjust = "top")
+    txt_mm(sprintf("%d pink", patches$n_pink[i]), cx, pair_bottom - 4.4,
+           size = 6.0, vjust = "top")
+    txt_mm(sprintf("%d white", patches$n_white[i]), cx, pair_bottom - 7.0,
+           size = 6.0, vjust = "top")
+  }
+  txt_mm(sprintf("Transect lengths: %s m",
+                 paste(patches$transect_m, collapse = ", ")),
+         c_x[1], 98.5, size = 6.0, col = "grey30",
+         hjust = "left", vjust = "top")
+
+  ## facet-zoom connectors from the B study-site box to the C map corners
+  box_lon <- c(-122.675, -121.800)
+  box_lat <- c(37.000, 37.800)
+  bx0m <- b_x[1] + (box_lon[1] - xlim_b[1]) / diff(xlim_b) * map_w_b
+  bx1m <- b_x[1] + (box_lon[2] - xlim_b[1]) / diff(xlim_b) * map_w_b
+  by0m <- b_map_bottom + (box_lat[1] - ylim_b[1]) / diff(ylim_b) * map_h_b
+  by1m <- b_map_bottom + (box_lat[2] - ylim_b[1]) / diff(ylim_b) * map_h_b
+  grid.lines(x = unit(c(bx1m, c_x[1]), "mm"),
+             y = unit(c(by1m, c_map_top), "mm"),
+             gp = gpar(col = "grey45", lwd = 0.35))
+  grid.lines(x = unit(c(bx1m, c_x[1]), "mm"),
+             y = unit(c(by0m, c_map_bottom), "mm"),
+             gp = gpar(col = "grey45", lwd = 0.35))
+
+  ## ---- D: trio-binning ---------------------------------------------------
+  pushViewport(viewport(x = unit(2, "mm"), y = unit(2, "mm"),
+                        width = unit(86, "mm"), height = unit(88, "mm"),
+                        just = c("left", "bottom")))
+  tag_mm("D", 0, 88)
+
+  ## parents
+  par_w <- 16; par_h <- 12
+  img_mm(img_pink,  15 - par_w / 2, 77 - par_h / 2, par_w, par_h)
+  img_mm(img_white, 71 - par_w / 2, 77 - par_h / 2, par_w, par_h)
+  txt_mm("\u00d7", 43, 77, size = 12, face = "bold")
+  txt_mm("homozygous pink parent", 15, 68.5, size = 6.0, vjust = "top")
+  txt_mm("homozygous white parent", 71, 68.5, size = 6.0, vjust = "top")
+  txt_mm("short reads (Illumina)", 15, 64.7, size = 6.0, vjust = "top",
+         col = "grey20")
+  txt_mm("short reads (Illumina)", 71, 64.7, size = 6.0, vjust = "top",
+         col = "grey20")
+
+  ## F1
+  f1_w <- 15; f1_h <- 11.25
+  img_mm(img_pink, 43 - f1_w / 2, 53 - f1_h / 2, f1_w, f1_h)
+  txt_mm("pink F1", 43, 44.3, size = 6.3, vjust = "top")
+  txt_mm("long reads (PacBio HiFi)", 43, 40.6, size = 6.0, vjust = "top",
+         col = "grey20")
+
+  ## arrows: cross -> F1, parental k-mers and F1 long reads -> hifiasm + yak
+  arrow_mm(23.0, 74.5, 36.2, 58.6)
+  arrow_mm(63.0, 74.5, 49.8, 58.6)
+  arrow_mm(15.0, 62.0, 28.0, 33.0)
+  arrow_mm(71.0, 62.0, 58.0, 33.0)
+  arrow_mm(43.0, 38.0, 43.0, 33.0)
+
+  ## hifiasm + yak box
+  grid.rect(x = unit(22, "mm"), y = unit(18, "mm"),
+            width = unit(42, "mm"), height = unit(15, "mm"),
+            just = c("left", "bottom"),
+            gp = gpar(fill = "grey96", col = "grey45", lwd = 0.5))
+  txt_mm("hifiasm + yak trio-binning", 43, 28.5, size = 7.0, face = "bold")
+  txt_mm("parental k-mers + F1 long reads", 43, 23.5, size = 6.0)
+
+  ## chromosome assemblies
+  chr_h <- 14
+  chr_w <- chr_h * dim(img_chr_p)[2] / dim(img_chr_p)[1]
+  for (i in 1:3) {
+    img_mm(img_chr_p, 8 + (i - 1) * 4.1 - chr_w / 2, 1, chr_w, chr_h)
+    img_mm(img_chr_w, 51 + (i - 1) * 4.1 - chr_w / 2, 1, chr_w, chr_h)
+  }
+  txt_mm("pink haplotype\nassembly (hap1)", 19.5, 8.5,
+         size = 6.3, hjust = "left", vjust = "centre")
+  txt_mm("white haplotype\nassembly (hap2)", 62.5, 8.5,
+         size = 6.3, hjust = "left", vjust = "centre")
+  arrow_mm(32.0, 18.0, 17.0, 15.2)
+  arrow_mm(54.0, 18.0, 58.0, 15.2)
+
+  popViewport()
+  popViewport()
+}
+
+cairo_pdf(fig1_file, width = 90 / 25.4, height = 199 / 25.4, bg = "white")
+draw_figure1()
+invisible(dev.off())
+
+png(sub("\\.pdf$", ".png", fig1_file), width = 90, height = 199,
+    units = "mm", res = 600, bg = "white")
+draw_figure1()
+invisible(dev.off())
+
+cat("wrote", fig1_file, " (GBIF records in WCVP range:", n_gbif, ")\n")
+```
+
 ```{r range_map}
 ## ---- range map -----------------------------------------------------------
 ## GBIF occurrences over US state and Mexico outlines. Uses the maps package
