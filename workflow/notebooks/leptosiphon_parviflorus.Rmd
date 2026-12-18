@@ -4175,8 +4175,8 @@ occ[, in_wcvp := FALSE]
 for (g in unique(wcvp_pts$group)) {
   if (all(occ$in_wcvp)) break
   d <- wcvp_pts[group == g]
-  occ[!in_wcvp, in_wcvp := in_ring(decimalLongitude, decimalLatitude,
-                                    d$long, d$lat)]
+  occ[in_wcvp == FALSE, in_wcvp := in_ring(decimalLongitude, decimalLatitude,
+                                             d$long, d$lat)]
 }
 occ <- occ[in_wcvp]
 n_gbif <- nrow(occ)
