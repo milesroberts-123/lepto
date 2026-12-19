@@ -4136,7 +4136,7 @@ cat("wrote", sup_file, "\n")
 ```
 
 ```{r main_figure_1}
-# Composite figure 1: 90 x 199 mm single-column overview.
+# Composite figure 1: 90 x 164 mm single-column overview.
 #
 #   A  pink and white flower morphs
 #   B  research-grade GBIF records within the WCVP native range
