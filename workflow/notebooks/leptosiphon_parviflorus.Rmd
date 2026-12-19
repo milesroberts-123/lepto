@@ -4520,9 +4520,9 @@ draw_figure1 <- function() {
                                height = unit(e_h, "mm"),
                                just = c("left", "bottom")))
 
-  ## elbow arrow from the F1 in D to the top of E
-  grid.lines(x = unit(c(24.6, 40.7, 40.7, 65, 65), "mm"),
-             y = unit(c(23.5, 23.5, 61.5, 61.5, 55.8), "mm"),
+  ## elbow arrow from the F1 in D to the top of E: right, up, right
+  grid.lines(x = unit(c(24.6, 40.7, 40.7, 65), "mm"),
+             y = unit(c(23.5, 23.5, 61.5, 61.5), "mm"),
              arrow = arrow(type = "open", angle = 20,
                            length = unit(1.2, "mm")),
              gp = gpar(col = "grey30", lwd = 0.55))
