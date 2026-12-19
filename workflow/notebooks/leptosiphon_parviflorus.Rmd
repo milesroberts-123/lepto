@@ -4541,14 +4541,15 @@ draw_figure1 <- function() {
                                height = unit(e_h, "mm"),
                                just = c("left", "bottom")))
 
-  ## elbow arrow from the F1 in D to the top of E: right, up, right
-  grid.lines(x = unit(c(24.6, 40.7, 40.7, 65), "mm"),
-             y = unit(c(23.5, 23.5, 61.5, 61.5), "mm"),
+  ## elbow arrow from the F1 in D pointing at the left shared chromosome
+  ## piece in E: right, up, right
+  grid.lines(x = unit(c(24.6, 27.0, 27.0, 44.6), "mm"),
+             y = unit(c(23.5, 23.5, 31.5, 31.5), "mm"),
              arrow = arrow(type = "open", angle = 20,
                            length = unit(1.2, "mm")),
              gp = gpar(col = "grey30", lwd = 0.55))
-  txt_mm("minimap2 + paftools.js", 54, 62.2, size = 6.0,
-         hjust = "centre", vjust = "bottom", col = "grey15")
+  txt_mm("minimap2 +\npaftools.js", 35.0, 29.9, size = 6.0,
+         hjust = "centre", vjust = "top", col = "grey15")
 
   popViewport()
 }
