@@ -4263,8 +4263,19 @@ p_site <- ggplot() +
 ## example schematic: shared nodes receive both colours, the pink bubble gets
 ## pink reads and the white bubble gets white reads.
 rotate_raster <- function(img) aperm(img, c(2, 1, 3))
-img_piece_p <- rotate_raster(img_chr_p)
-img_piece_w <- rotate_raster(img_chr_w)
+## split each chromosome cartoon along its length into three literal pieces
+## (32%, 36%, 32%, matching the shared / bubble / shared node widths); pink
+## pieces across the pink path and white pieces across the white path together
+## reconstruct the full chromosome cartoon
+chr_px_h <- dim(img_chr_p)[1]
+cut1 <- round(chr_px_h * 0.32)
+cut2 <- cut1 + round(chr_px_h * 0.36)
+piece_p1 <- rotate_raster(img_chr_p[seq_len(cut1), , , drop = FALSE])
+piece_p2 <- rotate_raster(img_chr_p[(cut1 + 1):cut2, , , drop = FALSE])
+piece_p3 <- rotate_raster(img_chr_p[(cut2 + 1):chr_px_h, , , drop = FALSE])
+piece_w1 <- rotate_raster(img_chr_w[seq_len(cut1), , , drop = FALSE])
+piece_w2 <- rotate_raster(img_chr_w[(cut1 + 1):cut2, , , drop = FALSE])
+piece_w3 <- rotate_raster(img_chr_w[(cut2 + 1):chr_px_h, , , drop = FALSE])
 
 bezier_path <- function(p0, p1, p2, p3, n = 60) {
   t <- seq(0, 1, length.out = n)
@@ -4276,13 +4287,13 @@ bezier_path <- function(p0, p1, p2, p3, n = 60) {
 }
 e_edges <- rbindlist(list(
   cbind(edge = "L_pink",  branch = "pink",
-        bezier_path(c(22, 64), c(30, 64), c(32, 96.25), c(41, 96.25))),
+        bezier_path(c(22, 67.84), c(30, 67.84), c(32, 101), c(41, 101))),
   cbind(edge = "R_pink",  branch = "pink",
-        bezier_path(c(59, 96.25), c(68, 96.25), c(70, 64), c(78, 64))),
+        bezier_path(c(59, 101), c(68, 101), c(70, 67.84), c(78, 67.84))),
   cbind(edge = "L_white", branch = "white",
-        bezier_path(c(22, 60), c(30, 60), c(32, 30), c(41, 30))),
+        bezier_path(c(22, 58.16), c(30, 58.16), c(32, 25), c(41, 25))),
   cbind(edge = "R_white", branch = "white",
-        bezier_path(c(59, 30), c(68, 30), c(70, 60), c(78, 60)))
+        bezier_path(c(59, 25), c(68, 25), c(70, 58.16), c(78, 58.16)))
 ))
 
 pink_read_fill <- "#FBDCE6"
@@ -4293,22 +4304,32 @@ e_reads <- data.table(
             4,  9,  3, 10,   80, 82, 81, 78),
   xmax = c(53, 61, 47, 57,   61, 48, 53, 59,
            15, 21, 14, 21,   91, 93, 92, 89),
-  ymin = c(99.3, 103.1, 106.9, 110.7,   23.95, 20.15, 16.35, 12.55,
-           66.8, 70.6, 54.2, 50.4,     66.8, 70.6, 54.2, 50.4),
-  ymax = c(102.3, 106.1, 109.9, 113.7,  26.95, 23.15, 19.35, 15.55,
-           69.8, 73.6, 57.2, 53.4,     69.8, 73.6, 57.2, 53.4),
+  ymin = c(106.55, 110.05, 113.55, 117.05,
+           16.65, 13.15, 9.65, 6.15,
+           73.4, 76.9, 49.8, 46.3,
+           73.4, 76.9, 49.8, 46.3),
+  ymax = c(109.35, 112.85, 116.35, 119.85,
+           19.45, 15.95, 12.45, 8.95,
+           76.2, 79.7, 52.6, 49.1,
+           76.2, 79.7, 52.6, 49.1),
   fill = c(rep(pink_read_fill, 4), rep(white_read_fill, 4),
            rep(c(pink_read_fill, pink_read_fill,
                  white_read_fill, white_read_fill), 2)))
 
-## chromosome pieces for graph nodes (pink and white stacked at shared nodes)
+## literal chromosome pieces for graph nodes (pink and white stacked at the
+## shared nodes); stacked pieces are aligned, and the pink/white paths each
+## partition the whole chromosome cartoon
+h_shared <- 16 / (cut1 / dim(img_chr_p)[2])
+h_bubble <- 18 / ((cut2 - cut1) / dim(img_chr_p)[2])
 e_nodes <- list(
-  list(img = img_piece_p, xmin = 6,  xmax = 22, ymin = 62,    ymax = 66),
-  list(img = img_piece_w, xmin = 6,  xmax = 22, ymin = 58,    ymax = 62),
-  list(img = img_piece_p, xmin = 78, xmax = 94, ymin = 62,    ymax = 66),
-  list(img = img_piece_w, xmin = 78, xmax = 94, ymin = 58,    ymax = 62),
-  list(img = img_piece_p, xmin = 41, xmax = 59, ymin = 94,    ymax = 98.5),
-  list(img = img_piece_w, xmin = 41, xmax = 59, ymin = 27.75, ymax = 32.25)
+  list(img = piece_p1, xmin = 6,  xmax = 22, ymin = 63.0,            ymax = 63.0 + h_shared),
+  list(img = piece_w1, xmin = 6,  xmax = 22, ymin = 63.0 - h_shared, ymax = 63.0),
+  list(img = piece_p3, xmin = 78, xmax = 94, ymin = 63.0,            ymax = 63.0 + h_shared),
+  list(img = piece_w3, xmin = 78, xmax = 94, ymin = 63.0 - h_shared, ymax = 63.0),
+  list(img = piece_p2, xmin = 41, xmax = 59, ymin = 101 - h_bubble / 2,
+       ymax = 101 + h_bubble / 2),
+  list(img = piece_w2, xmin = 41, xmax = 59, ymin = 25 - h_bubble / 2,
+       ymax = 25 + h_bubble / 2)
 )
 
 p_graph <- ggplot() +
@@ -4322,7 +4343,7 @@ p_graph <- ggplot() +
                 fill = fill),
             colour = "grey35", linewidth = 0.28) +
   scale_fill_identity() +
-  annotate("text", x = 50, y = 7.5, label = "vg giraffe",
+  annotate("text", x = 50, y = 2.5, label = "vg giraffe",
            size = 2.15, colour = "grey15") +
   coord_fixed(xlim = c(0, 100), ylim = c(0, 126),
               expand = FALSE, clip = "off") +
