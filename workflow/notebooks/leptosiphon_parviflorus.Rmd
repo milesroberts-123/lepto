@@ -4343,6 +4343,12 @@ p_graph <- ggplot() +
                 fill = fill),
             colour = "grey35", linewidth = 0.28) +
   scale_fill_identity() +
+  annotate("text", x = 50, y = 68, label = "11,152,276 variants",
+           size = 2.3, fontface = "bold", colour = "grey15") +
+  annotate("text", x = 50, y = 62.2, label = "10,120,809 SNPs",
+           size = 2.12, colour = "grey25") +
+  annotate("text", x = 50, y = 56.4, label = "1,031,467 indels",
+           size = 2.12, colour = "grey25") +
   annotate("text", x = 50, y = 2.5, label = "vg giraffe",
            size = 2.15, colour = "grey15") +
   coord_fixed(xlim = c(0, 100), ylim = c(0, 126),
