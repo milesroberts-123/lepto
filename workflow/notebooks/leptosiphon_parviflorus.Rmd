@@ -4489,12 +4489,12 @@ draw_figure1 <- function() {
   img_mm(img_chr_p, 7.3 - chr_w / 2, par_y, chr_w, chr_h)
   img_mm(img_chr_p, 11.7 - chr_w / 2, par_y, chr_w, chr_h)
   txt_mm("Homozygous\npink parent", 9.5, 39.8, size = 6.3, vjust = "top")
-  txt_mm("Short reads\n(Illumina)", 9.5, 32.8, size = 6.0, vjust = "top",
+  txt_mm("Illumina", 9.5, 34.0, size = 6.0, vjust = "top",
          col = "grey20")
   img_mm(img_chr_w, 26.3 - chr_w / 2, par_y, chr_w, chr_h)
   img_mm(img_chr_w, 30.7 - chr_w / 2, par_y, chr_w, chr_h)
   txt_mm("Homozygous\nwhite parent", 28.5, 39.8, size = 6.3, vjust = "top")
-  txt_mm("Short reads\n(Illumina)", 28.5, 32.8, size = 6.0, vjust = "top",
+  txt_mm("Illumina", 28.5, 34.0, size = 6.0, vjust = "top",
          col = "grey20")
   txt_mm("\u00d7", 19, 48, size = 12, face = "bold")
 
@@ -4506,7 +4506,7 @@ draw_figure1 <- function() {
   img_mm(img_chr_p, 16.8 - chr_w / 2, f1_y, chr_w, chr_h)
   img_mm(img_chr_w, 21.2 - chr_w / 2, f1_y, chr_w, chr_h)
   txt_mm("Pink F1", 19, 12.7, size = 6.3, vjust = "top")
-  txt_mm("Long reads (PacBio HiFi)\n+ Hi-C", 19, 9.3, size = 6.0,
+  txt_mm("PacBio + Hi-C", 19, 9.3, size = 6.0,
          vjust = "top", col = "grey20")
   txt_mm("hifiasm + yak trio-binning", 19, 3.4, size = 6.5, face = "bold",
          vjust = "top")
@@ -4514,14 +4514,11 @@ draw_figure1 <- function() {
   popViewport()
 
   ## ---- E: pangenome graph -------------------------------------------------
-  pushViewport(viewport(x = unit(e_x, "mm"), y = unit(e_y, "mm"),
-                        width = unit(e_w, "mm"), height = unit(e_h, "mm"),
-                        just = c("left", "bottom")))
-  tag_mm("E", 0, e_h)
-  print(p_graph, vp = viewport(width = unit(e_w, "mm"),
+  tag_mm("E", e_x, e_y + e_h)
+  print(p_graph, vp = viewport(x = unit(e_x, "mm"), y = unit(e_y, "mm"),
+                               width = unit(e_w, "mm"),
                                height = unit(e_h, "mm"),
                                just = c("left", "bottom")))
-  popViewport()
 
   ## elbow arrow from the F1 in D to the top of E
   grid.lines(x = unit(c(24.6, 40.7, 40.7, 65, 65), "mm"),
