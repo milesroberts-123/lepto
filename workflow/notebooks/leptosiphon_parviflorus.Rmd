@@ -4372,7 +4372,7 @@ page_w <- 90; page_h <- 199
 b_x <- c(2, 44); c_x <- c(46, 88)
 b_map_top <- 158.3; b_map_bottom <- b_map_top - map_h_b
 c_map_top <- 158.3; c_map_bottom <- c_map_top - map_h_c
-d_y <- 44; d_h <- 54
+d_y <- 42; d_h <- 54
 e_y <- 2; e_h <- 40
 
 draw_figure1 <- function() {
@@ -4526,7 +4526,7 @@ draw_figure1 <- function() {
 
   ## elbow arrow from the F1 in D to the top of E
   grid.lines(x = unit(c(51.8, 64, 64), "mm"),
-             y = unit(c(66, 66, 42.5), "mm"),
+             y = unit(c(64, 64, 42.5), "mm"),
              arrow = arrow(type = "open", angle = 20,
                            length = unit(1.2, "mm")),
              gp = gpar(col = "grey30", lwd = 0.55))
