@@ -3269,7 +3269,7 @@ scan_long <- rbind(
 scan_long[, metric := factor(metric,
   levels = c("pi4", "ratio", "tajD", "Fst"),
   ## zero-fold / four-fold pi ratio
-  labels = c("pi[4]", "pi[0]/pi[4]", "\"Tajima's D\"", "Fst~(1P~vs~1W)"))]
+  labels = c("pi[4]", "pi[0]/pi[4]", "\"Tajima's D\"", "Fst~(\"1P\"~vs~\"1W\")"))]
 
 p_scan <- ggplot(scan_long, aes(x = (start + end) / 2, y = value, colour = pool)) +
   geom_vline(xintercept = c(kmer_lo, kmer_hi),
