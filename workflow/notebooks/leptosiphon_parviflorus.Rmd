@@ -2493,7 +2493,8 @@ pnps <- pn |>
 
 dnds_pnps <- dnds |>
   left_join(pnps, by = "Transcript") |>
-  mutate(alpha = 1 - (Ds*Pn)/(Dn*Ps))
+  mutate(alpha = 1 - (Ds*Pn)/(Dn*Ps),
+         DoS = Dn/(Dn+Ds) - Pn/(Pn+Ps))
 
 # divergence time
 dnds_pnps |>
@@ -2567,6 +2568,35 @@ boot_results |> summarize(lwr = quantile(DoS, 0.025),
 # fish_tab <- table(dnds$`dN/dS` > 1, dnds$PANTHER.family == "PTHR19446")
 # 
 # fisher.test(fish_tab)
+```
+
+## compare to gene expression
+
+```{r}
+rna <- fread("../../resources/rna_seq_alysha/hap1_gene_expr_TMM_RPKM.csv")
+
+dnds_pnps$GeneID <- gsub(".t.*", "", dnds_pnps$Transcript)
+
+rna_dnds <- rna |>
+  left_join(dnds_pnps, by = "GeneID") |>
+  mutate(mean_exp = rowMeans(across(starts_with("LP")), na.rm = TRUE))
+
+dnds_vs_exp_cor <- cor.test(rna_dnds$mean_exp, rna_dnds$`dN/dS`, method = "spearman")
+
+ggplot(rna_dnds, aes(x = mean_exp, y = `dN/dS`)) +
+  geom_point(alpha = 0.2) +
+  scale_x_log10() +
+  geom_smooth(method = "lm", color = "red") +
+  labs(x = "Average expression\n(all samples)", title = paste0("\u03c1 = ", signif(dnds_vs_exp_cor$estimate, digits = 2), ", p = ", signif(dnds_vs_exp_cor$p.value, 3)))
+
+ggsave(paste0("../../results/by-date/", today, "/dnds_vs_expression.pdf"), width = fig_w_single, height = fig_w_single, unit = "mm", device = cairo_pdf)
+
+ggplot(rna_dnds, aes(x = mean_exp, y = DoS)) +
+  geom_point(alpha = 0.2) +
+  scale_x_log10() +
+  geom_smooth(method = "lm") +
+  labs(x = "Average expression\n(all samples)")
+
 ```
 
 # McDonald-Kreitman tests
