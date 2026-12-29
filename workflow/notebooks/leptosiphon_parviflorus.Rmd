@@ -3849,8 +3849,6 @@ p_fst <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
 ## genome-wide four-fold Tajima's D for pool 1P
 td_genome <- fread("../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_genome_diversity.csv")
 td1 <- td_genome[[grep("tajimas_d$", names(td_genome), value = TRUE)[1]]][1]
-td_sub <- sprintf("Tajima's D (pool 1P, 4-fold genome-wide): %s",
-                  gsub("-", "\u2212", sprintf("%.2f", td1)))
 
 ## point estimate plus a stepped block-bootstrap envelope for the genome-wide
 ## callable mask; scaling matches the standalone msmc2 chunk (mu, gen)
@@ -3865,6 +3863,7 @@ if (!file.exists(msmc_f)) {
   msmc <- fread(msmc_f)
   msmc[, `:=`(t = left_time_boundary / mu_msmc * gen_msmc,
               Ne = (1 / lambda) / (2 * mu_msmc))]
+  ne_1e5 <- tail(msmc[t <= 1e5]$Ne, 1)
 
   p_msmc <- ggplot(msmc, aes(x = t, y = Ne))
 
@@ -3904,6 +3903,10 @@ if (!file.exists(msmc_f)) {
 
   p_msmc <- p_msmc +
     geom_step(colour = col_pink, linewidth = 0.45) +
+    annotate("text", x = 1e5, y = ne_1e5 * 1.25,
+             label = sprintf("Tajima's D = %s",
+                             gsub("-", "\u2212", sprintf("%.2f", td1))),
+             size = 2.2, colour = "grey25", hjust = 0.5, vjust = 0) +
     ## the youngest-interval dip is not a demographic signal: label it so the
     ## trace is not read as a recent bottleneck
     annotate("segment", x = 2.1e4, xend = 1.62e4, y = 1.05e5, yend = 2.4e5,
@@ -3914,7 +3917,7 @@ if (!file.exists(msmc_f)) {
     annotate("text", x = 2.3e4, y = 9.5e4, label = "known MSMC2 artifact",
              size = 2.4, colour = "grey25", hjust = 0, vjust = 1) +
     scale_x_log10() + scale_y_log10() +
-    labs(x = "years ago", y = "Ne", subtitle = td_sub) +
+    labs(x = "years ago", y = "Ne") +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
           legend.position = c(0.97, 0.06), legend.justification = c(1, 0),
