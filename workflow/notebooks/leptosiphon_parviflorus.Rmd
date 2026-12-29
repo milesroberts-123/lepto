@@ -3684,10 +3684,10 @@ cat("wrote", fig2_file, "\n")
 #   B  4-fold Fst heatmap, sharing A's sample axis
 #   C  MSMC2 demographic history (callable mask, bootstrap bounds) and
 #      genome-wide four-fold Tajima's D values for the eight pools
-#   D  pool-1 500 kb windows: pi4 vs mean direct LD r2
-#   E  pool-1 500 kb windows: pi4 vs CDS density
-#   F  per-gene Tajima's D in pool 1 at four-fold sites
-#   G  per-gene piN/piS in pool 1
+#   D  pool-1P 500 kb windows: pi4 vs mean direct LD r2
+#   E  pool-1P 500 kb windows: pi4 vs CDS density
+#   F  per-gene Tajima's D in pool 1P at four-fold sites
+#   G  per-gene piN/piS in pool 1P
 #   H  per-gene piN/piS vs mean expression across the 20 RNA-seq libraries
 #
 # Panels read their inputs directly so this section does not depend on the
@@ -3846,10 +3846,10 @@ p_fst <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
 
 ## ---- C: MSMC2 demographic history + genome-wide Tajima's D --------------
 
-## genome-wide four-fold Tajima's D for pool 1
+## genome-wide four-fold Tajima's D for pool 1P
 td_genome <- fread("../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_genome_diversity.csv")
 td1 <- td_genome[[grep("tajimas_d$", names(td_genome), value = TRUE)[1]]][1]
-td_sub <- sprintf("Tajima's D (pool 1, 4-fold genome-wide): %s",
+td_sub <- sprintf("Tajima's D (pool 1P, 4-fold genome-wide): %s",
                   gsub("-", "\u2212", sprintf("%.2f", td1)))
 
 ## point estimate plus a stepped block-bootstrap envelope for the genome-wide
@@ -3925,7 +3925,7 @@ if (!file.exists(msmc_f)) {
           plot.subtitle = element_text(size = 6, hjust = 0, lineheight = 0.95))
 }
 
-## ---- D: pool-1 pi4 vs mean direct LD r2 (500 kb windows) ------------------
+## ---- D: pool-1P pi4 vs mean direct LD r2 (500 kb windows) -----------------
 
 div1_f <- "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_interval_w500000_s0_diversity.csv"
 div1 <- fread(div1_f)
@@ -3968,14 +3968,14 @@ p_ld <- if (nrow(ld_pi) < 50) {
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
     theme(zoom = element_rect(colour = col_pink, linewidth = 0.4,
                               fill = alpha(col_pink, 0.01))) +
-    labs(x = "Mean LD r\u00b2 (pool 1)", y = "\u03c04",
+    labs(x = "Mean LD r\u00b2 (pool 1P)", y = "\u03c04",
          subtitle = corr_sub(e_stats, nrow(ld_pi_filt))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
           plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 }
 
-## ---- E: pool-1 pi4 vs CDS density (500 kb windows) -----------------------
+## ---- E: pool-1P pi4 vs CDS density (500 kb windows) -----------------------
 
 cds_bed <- fread("../results/cds_windows/cds_windows_w500000.bed",
                  header = FALSE, col.names = c("chrom", "start", "end", "cds"))
@@ -4005,9 +4005,9 @@ p_cds <- if (nrow(cds_pi1) < 50) {
           plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 }
 
-## ---- F: per-gene piN/piS in pool 1 --------------------------------------
+## ---- F: per-gene piN/piS in pool 1P -------------------------------------
 
-## Per-gene zero-fold and four-fold theta_pi from the pool-1 per-gene
+## Per-gene zero-fold and four-fold theta_pi from the pool-1P per-gene
 ## grenedalf tables; attach the gene name via the BED interval key
 ## (grenedalf reports 1-based inclusive start, BED is 0-based half-open).
 read_gene_diversity <- function(site) {
@@ -4038,7 +4038,7 @@ p_pinpis <- ggplot(piNpiS_genes, aes(x = piNpiS)) +
   geom_vline(xintercept = 1, linetype = 2, colour = "grey45", linewidth = 0.3) +
   geom_vline(xintercept = piNpiS_med, colour = "grey20", linewidth = 0.35) +
   scale_x_log10() +
-  labs(x = "\u03c0N/\u03c0S per gene (pool 1, log10)", y = "density",
+  labs(x = "\u03c0N/\u03c0S per gene (pool 1P, log10)", y = "density",
        subtitle = bquote(atop(n == .(format(nrow(piNpiS_genes), big.mark = ",")) ~ "genes",
                               median == .(sprintf("%.3f", piNpiS_med))))) +
   pub_theme +
@@ -4046,7 +4046,7 @@ p_pinpis <- ggplot(piNpiS_genes, aes(x = piNpiS)) +
         aspect.ratio = 1,
         plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 
-## ---- G: per-gene Tajima's D in pool 1 (four-fold) ------------------------
+## ---- G: per-gene Tajima's D in pool 1P (four-fold) ------------------------
 
 gd_f <- "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_genes_diversity.csv"
 gd <- fread(gd_f)
@@ -4058,7 +4058,7 @@ p_tajd <- ggplot(data.table(td = td_gene), aes(x = td)) +
   geom_density(fill = col_pink, alpha = 0.35, colour = col_pink, linewidth = 0.4) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey45", linewidth = 0.3) +
   geom_vline(xintercept = td1, colour = "grey20", linewidth = 0.35) +
-  labs(x = "Tajima's D per gene\n(pool 1, 4-fold sites)", y = "density",
+  labs(x = "Tajima's D per gene\n(pool 1P, 4-fold sites)", y = "density",
        subtitle = bquote(atop(n == .(format(length(td_gene), big.mark = ",")) ~ "genes",
                               "genome-wide 4-fold D" == .(gsub("-", "\u2212", sprintf("%.2f", td1)))))) +
   pub_theme +
