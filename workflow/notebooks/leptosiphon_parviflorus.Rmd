@@ -3686,8 +3686,8 @@ cat("wrote", fig2_file, "\n")
 #      genome-wide four-fold Tajima's D values for the eight pools
 #   D  pool-1 500 kb windows: pi4 vs mean direct LD r2
 #   E  pool-1 500 kb windows: pi4 vs CDS density
-#   F  per-gene piN/piS in pool 1
-#   G  per-gene Tajima's D in pool 1 at four-fold sites
+#   F  per-gene Tajima's D in pool 1 at four-fold sites
+#   G  per-gene piN/piS in pool 1
 #   H  per-gene piN/piS vs mean expression across the 20 RNA-seq libraries
 #
 # Panels read their inputs directly so this section does not depend on the
@@ -4106,8 +4106,8 @@ draw_figure3 <- function() {
   print(p_ld,   vp = viewport(layout.pos.row = 3, layout.pos.col = 3:4))
   print(p_cds,  vp = viewport(layout.pos.row = 3, layout.pos.col = 5:6))
 
-  print(p_pinpis, vp = viewport(layout.pos.row = 5, layout.pos.col = 1:2))
-  print(p_tajd, vp = viewport(layout.pos.row = 5, layout.pos.col = 3:4))
+  print(p_tajd, vp = viewport(layout.pos.row = 5, layout.pos.col = 1:2))
+  print(p_pinpis, vp = viewport(layout.pos.row = 5, layout.pos.col = 3:4))
   print(p_pinpis_expr, vp = viewport(layout.pos.row = 5, layout.pos.col = 5:6))
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
