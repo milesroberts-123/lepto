@@ -3952,6 +3952,10 @@ corr_sub <- function(st, n) {
 }
 
 hex_bins <- 35
+hex_bw <- function(x, y, n = hex_bins) {
+  c(diff(range(x, na.rm = TRUE)) / n,
+    diff(range(y, na.rm = TRUE)) / n)
+}
 
 p_ld <- if (nrow(ld_pi) < 50) {
   ggplot() + theme_void()
@@ -3964,7 +3968,7 @@ p_ld <- if (nrow(ld_pi) < 50) {
                         NULL
                       })
   ggplot(ld_pi, aes(x = mean_r2_direct, y = pi4)) +
-    geom_hex(bins = hex_bins) +
+    geom_hex(binwidth = hex_bw(ld_pi$mean_r2_direct, ld_pi$pi4)) +
     geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
                 linewidth = 0.4, formula = y ~ x) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 1.5) +
@@ -3997,7 +4001,7 @@ p_cds <- if (nrow(cds_pi1) < 50) {
                             NULL
                           })
   ggplot(cds_pi1, aes(x = cds_density, y = pi4)) +
-    geom_hex(bins = hex_bins) +
+    geom_hex(binwidth = hex_bw(cds_pi1$cds_density, cds_pi1$pi4)) +
     geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
                 formula = y ~ x) +
     labs(x = "CDS density", y = "\u03c04",
@@ -4066,7 +4070,7 @@ e_stats_td <- tryCatch(
   })
 
 p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
-  geom_hex(bins = hex_bins) +
+  geom_hex(binwidth = hex_bw(td_cds$cds_density, td_cds$tajima_d)) +
   geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
               formula = y ~ x) +
   labs(x = "CDS density", y = "Tajima's D\n(4-fold, pool 1P)",
