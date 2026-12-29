@@ -4134,7 +4134,6 @@ p_pinpis_expr <- ggplot(pinpis_expr, aes(x = mean_exp, y = piNpiS)) +
                               n == .(format(nrow(pinpis_expr), big.mark = ",")) ~ "genes"))) +
   pub_theme +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-        aspect.ratio = 1,
         plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 
 ## ---- assembly -----------------------------------------------------------
@@ -4159,9 +4158,13 @@ draw_figure3 <- function() {
   print(p_cds,  vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
   popViewport(2)
 
-  print(p_tajd, vp = viewport(layout.pos.row = 5, layout.pos.col = 1:2))
-  print(p_tajd_cds, vp = viewport(layout.pos.row = 5, layout.pos.col = 3:4))
-  print(p_pinpis_expr, vp = viewport(layout.pos.row = 5, layout.pos.col = 5:6))
+  pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 1:6))
+  pushViewport(viewport(layout = grid.layout(
+    1, 3, widths = unit(c(1/3, d_w, e_w), "npc"))))
+  print(p_tajd, vp = viewport(layout.pos.row = 1, layout.pos.col = 1))
+  print(p_tajd_cds, vp = viewport(layout.pos.row = 1, layout.pos.col = 2))
+  print(p_pinpis_expr, vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
+  popViewport(2)
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                         gp = gpar(fontsize = 9, fontface = "bold"))
@@ -4172,7 +4175,7 @@ draw_figure3 <- function() {
   tag2("E", unit(1/3 + d_w, "npc") + unit(1, "mm"), unit(0.62, "npc") - unit(1, "mm"))
   tag2("F", unit(1, "mm"),                    unit(0.30, "npc") - unit(1, "mm"))
   tag2("G", unit(1/3, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
-  tag2("H", unit(2/3, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
+  tag2("H", unit(1/3 + d_w, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
   popViewport()
 }
 
