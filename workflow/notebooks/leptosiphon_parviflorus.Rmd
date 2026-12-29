@@ -3953,20 +3953,24 @@ corr_sub <- function(st, n) {
 p_ld <- if (nrow(ld_pi) < 50) {
   ggplot() + theme_void()
 } else {
-  e_stats <- tryCatch(rventures::corr_ci_autocorr(ld_pi$mean_r2_direct, ld_pi$pi4),
+  ld_pi_filt <- ld_pi[mean_r2_direct > 0.3 & mean_r2_direct < 0.65]
+  e_stats <- tryCatch(rventures::corr_ci_autocorr(ld_pi_filt$mean_r2_direct,
+                                                  ld_pi_filt$pi4),
                       error = function(e) {
                         cat("corr_ci_autocorr failed:", conditionMessage(e), "\n")
                         NULL
                       })
   ggplot(ld_pi, aes(x = mean_r2_direct, y = pi4)) +
     geom_point(alpha = 0.2, size = 0.7) +
-    geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
-                formula = y ~ x) +
+    geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
+                linewidth = 0.4, formula = y ~ x) +
+    ggforce::facet_zoom(xlim = c(0.3, 0.65)) +
+    theme(zoom = element_rect(colour = col_pink, linewidth = 0.4,
+                              fill = alpha(col_pink, 0.01))) +
     labs(x = "Mean LD r\u00b2 (pool 1)", y = "\u03c04",
-         subtitle = corr_sub(e_stats, nrow(ld_pi))) +
+         subtitle = corr_sub(e_stats, nrow(ld_pi_filt))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-          aspect.ratio = 1,
           plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 }
 
