@@ -3973,7 +3973,7 @@ p_ld <- if (nrow(ld_pi) < 50) {
                 linewidth = 0.4, formula = y ~ x) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 1.5) +
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
-    labs(x = "Mean LD r\u00b2 (pool 1P)", y = "\u03c04",
+    labs(x = "Mean LD r\u00b2 (pool 1P)", y = expression(pi[4]~"(pool 1P)"),
          subtitle = corr_sub(e_stats, nrow(ld_pi_filt))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
@@ -4004,7 +4004,7 @@ p_cds <- if (nrow(cds_pi1) < 50) {
     geom_hex(binwidth = hex_bw(cds_pi1$cds_density, cds_pi1$pi4)) +
     geom_smooth(method = "lm", colour = "grey35", linewidth = 0.4,
                 formula = y ~ x) +
-    labs(x = "CDS density", y = "\u03c04",
+    labs(x = "CDS density", y = expression(pi[4]~"(pool 1P)"),
          subtitle = corr_sub(e_stats_cds, nrow(cds_pi1))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
