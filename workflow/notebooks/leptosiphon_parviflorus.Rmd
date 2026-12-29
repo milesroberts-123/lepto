@@ -1208,17 +1208,17 @@ sum(kmc_hist_hap2$V2[1])/sum(kmc_hist_hap2$V2)
 
 ggplot(kmc_hist, aes(x = V1, y = V2, color = ref)) +
   geom_point(alpha = 0.4) +
-  geom_line(alpha = 0.4) +
   scale_color_scico_d(palette = "acton", direction = -1, begin = 0.05, end = 0.95) +
   scale_y_continuous(labels = scales::comma) + # Cleans up large scientific notation numbers
   labs(
-    title = "Reference k-mer histogram (86% of 31-mers are unique)",
+    title = "Reference k-mer histograms (86% of 31-mers are unique)",
     x = "K-mer count",
     y = "Number of k-mers with count",
     color = "Haplotype"
   ) +
   scale_y_log10() +
   scale_x_log10() +
+  facet_wrap(~ ref, ncol = 2) +
   theme_minimal() +
   theme(text = element_text(size = 16))
 
