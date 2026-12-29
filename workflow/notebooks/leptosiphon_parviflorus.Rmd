@@ -3965,16 +3965,14 @@ p_ld <- if (nrow(ld_pi) < 50) {
     geom_point(alpha = 0.2, size = 0.7) +
     geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
                 linewidth = 0.4, formula = y ~ x) +
-    annotate("rect", xmin = 0.3, xmax = 0.65, ymin = -Inf, ymax = Inf,
-             fill = NA, colour = col_pink, linewidth = 0.35) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 1.5) +
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
-    theme(zoom = element_rect(colour = col_pink, linewidth = 0.4,
-                              fill = alpha(col_pink, 0.01))) +
     labs(x = "Mean LD r\u00b2 (pool 1P)", y = "\u03c04",
          subtitle = corr_sub(e_stats, nrow(ld_pi_filt))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
+          zoom = element_rect(fill = alpha(col_pink, 0.15), colour = col_pink,
+                              linewidth = 0.35),
           plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 }
 
@@ -4055,41 +4053,22 @@ p_tajd <- ggplot(data.table(td = td_gene), aes(x = td)) +
         aspect.ratio = 1,
         plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
 
-## ---- G: per-window Tajima's D vs gene density (500 kb windows) ----------
+## ---- G: per-window Tajima's D vs CDS density (500 kb windows) -----------
 
-## Count expressed t1 genes overlapping each 500 kb window; report genes/Mb.
-gene_x <- gene_bed[, .(chrom, gstart = start, gend = end, gene)]
-setkey(gene_x, chrom, gstart, gend)
-win_y <- pi1[, .(chrom, start, end)]
-setkey(win_y, chrom, start, end)
-gene_ov <- foverlaps(gene_x, win_y,
-                     by.x = c("chrom", "gstart", "gend"),
-                     by.y = c("chrom", "start", "end"),
-                     type = "any", nomatch = NULL)
-gene_win <- gene_ov[, .(n_genes = uniqueN(gene)),
-                    by = .(chrom, start, end)]
-td_gene_density <- merge(pi1[, .(chrom, start, end, tajima_d)],
-                         gene_win, by = c("chrom", "start", "end"),
-                         all.x = TRUE)
-td_gene_density[is.na(n_genes), n_genes := 0L]
-td_gene_density[, gene_density := n_genes / ((end - start + 1) / 1e6)]
-td_gene_density <- td_gene_density[is.finite(tajima_d) &
-                                     is.finite(gene_density)]
-
+td_cds <- cds_pi1[is.finite(tajima_d) & is.finite(cds_density)]
 e_stats_td <- tryCatch(
-  rventures::corr_ci_autocorr(td_gene_density$gene_density,
-                              td_gene_density$tajima_d),
+  rventures::corr_ci_autocorr(td_cds$cds_density, td_cds$tajima_d),
   error = function(e) {
     cat("corr_ci_autocorr failed:", conditionMessage(e), "\n")
     NULL
   })
 
-p_tajd_gene <- ggplot(td_gene_density, aes(x = gene_density, y = tajima_d)) +
+p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
   geom_point(alpha = 0.2, size = 0.7) +
   geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
               formula = y ~ x) +
-  labs(x = "Gene density (genes/Mb)", y = "Tajima's D (4-fold,\npool 1P)",
-       subtitle = corr_sub(e_stats_td, nrow(td_gene_density))) +
+  labs(x = "CDS density", y = "Tajima's D\n(4-fold, pool 1P)",
+       subtitle = corr_sub(e_stats_td, nrow(td_cds))) +
   pub_theme +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
         aspect.ratio = 1,
@@ -4141,7 +4120,7 @@ draw_figure3 <- function() {
   print(p_cds,  vp = viewport(layout.pos.row = 3, layout.pos.col = 5:6))
 
   print(p_tajd, vp = viewport(layout.pos.row = 5, layout.pos.col = 1:2))
-  print(p_tajd_gene, vp = viewport(layout.pos.row = 5, layout.pos.col = 3:4))
+  print(p_tajd_cds, vp = viewport(layout.pos.row = 5, layout.pos.col = 3:4))
   print(p_pinpis_expr, vp = viewport(layout.pos.row = 5, layout.pos.col = 5:6))
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
