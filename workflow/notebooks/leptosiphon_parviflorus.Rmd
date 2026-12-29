@@ -3969,7 +3969,7 @@ p_ld <- if (nrow(ld_pi) < 50) {
                       })
   ggplot(ld_pi, aes(x = mean_r2_direct, y = pi4)) +
     geom_hex(binwidth = hex_bw(ld_pi$mean_r2_direct, ld_pi$pi4)) +
-    geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
+    geom_smooth(data = ld_pi_filt, method = "lm", colour = "grey35",
                 linewidth = 0.4, formula = y ~ x) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 1.5) +
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
@@ -4002,7 +4002,7 @@ p_cds <- if (nrow(cds_pi1) < 50) {
                           })
   ggplot(cds_pi1, aes(x = cds_density, y = pi4)) +
     geom_hex(binwidth = hex_bw(cds_pi1$cds_density, cds_pi1$pi4)) +
-    geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
+    geom_smooth(method = "lm", colour = "grey35", linewidth = 0.4,
                 formula = y ~ x) +
     labs(x = "CDS density", y = "\u03c04",
          subtitle = corr_sub(e_stats_cds, nrow(cds_pi1))) +
@@ -4071,7 +4071,7 @@ e_stats_td <- tryCatch(
 
 p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
   geom_hex(binwidth = hex_bw(td_cds$cds_density, td_cds$tajima_d)) +
-  geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
+  geom_smooth(method = "lm", colour = "grey35", linewidth = 0.4,
               formula = y ~ x) +
   labs(x = "CDS density", y = "Tajima's D\n(4-fold, pool 1P)",
        subtitle = corr_sub(e_stats_td, nrow(td_cds))) +
@@ -4124,7 +4124,7 @@ p_pinpis_expr <- ggplot(pinpis_expr, aes(x = mean_exp, y = piNpiS)) +
   geom_point(alpha = 0.18, size = 0.5) +
   scale_x_log10() +
   scale_y_log10() +
-  geom_smooth(method = "lm", formula = y ~ x, colour = col_pink, linewidth = 0.4) +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "grey35", linewidth = 0.4) +
   labs(x = "mean expression, TMM RPKM (log10)", y = "\u03c0N/\u03c0S (log10)",
        subtitle = bquote(atop(rho == .(sprintf("%.2f", unname(ct_expr$estimate))) * "," ~
                                 p == .(format.pval(ct_expr$p.value, digits = 2, eps = 1e-300)),
