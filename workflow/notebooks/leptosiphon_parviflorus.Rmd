@@ -4090,7 +4090,8 @@ hex_max <- max(c(
 ))
 
 shared_hex_fill <- scale_fill_scico(
-  palette = "lapaz", direction = -1, limits = c(0, hex_max),
+  palette = "lapaz", direction = -1, limits = c(1, hex_max),
+  trans = "log10", breaks = c(1, 10, 100),
   name = "Number of\nwindows",
   guide = guide_colorbar(barwidth = unit(2.2, "mm"),
                          barheight = unit(16, "mm"),
