@@ -3903,10 +3903,10 @@ if (!file.exists(msmc_f)) {
 
   p_msmc <- p_msmc +
     geom_step(colour = col_pink, linewidth = 0.45) +
-    annotate("text", x = 1e5, y = ne_1e5 * 1.25,
+    annotate("text", x = 1.5e5, y = ne_1e5 * 1.38,
              label = sprintf("Tajima's D = %s",
                              gsub("-", "\u2212", sprintf("%.2f", td1))),
-             size = 2.2, colour = "grey25", hjust = 0.5, vjust = 0) +
+             size = 2.1, colour = "grey25", hjust = 0.5, vjust = 0) +
     ## the youngest-interval dip is not a demographic signal: label it so the
     ## trace is not read as a recent bottleneck
     annotate("segment", x = 2.1e4, xend = 1.62e4, y = 1.05e5, yend = 2.4e5,
