@@ -4054,11 +4054,11 @@ p_tajd <- ggplot(data.table(td = td_gene), aes(x = td)) +
   geom_density(fill = col_pink, alpha = 0.35, colour = col_pink, linewidth = 0.4) +
   geom_vline(xintercept = 0, linetype = 2, colour = "grey45", linewidth = 0.3) +
   geom_vline(xintercept = td1, colour = "grey20", linewidth = 0.35) +
-  annotate("segment", x = 0.35, xend = td1, y = 0.35, yend = 0.37,
+  annotate("segment", x = -1.85, xend = td1, y = 0.35, yend = 0.37,
            colour = "grey30", linewidth = 0.25,
            arrow = arrow(length = unit(1.2, "mm"), type = "closed")) +
-  annotate("text", x = 0.45, y = 0.31, label = "genome-wide\n4-fold D",
-           size = 2.0, colour = "grey25", hjust = 0, vjust = 0) +
+  annotate("text", x = -2.55, y = 0.31, label = "genome-wide\n4-fold D",
+           size = 2.0, colour = "grey25", hjust = 0.5, vjust = 0) +
   labs(x = "Tajima's D per gene\n(pool 1P, 4-fold sites)", y = "density",
        subtitle = bquote(n == .(format(length(td_gene), big.mark = ",")) ~ "genes")) +
   pub_theme +
