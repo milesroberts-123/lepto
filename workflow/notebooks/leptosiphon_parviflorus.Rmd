@@ -4094,35 +4094,18 @@ hex_max <- max(c(
 shared_hex_fill <- scale_fill_scico(
   palette = "nuuk", direction = -1, begin = 0.1, end = 0.9,
   limits = c(1, hex_max), trans = "log10", breaks = c(1, 10, 100),
-  name = "Number of windows",
-  guide = guide_colorbar(barwidth = unit(22, "mm"),
-                         barheight = unit(2.2, "mm"),
-                         title.position = "bottom", title.hjust = 0,
+  name = "Number of\nwindows",
+  guide = guide_colorbar(barwidth = unit(2.2, "mm"),
+                         barheight = unit(16, "mm"),
+                         title.position = "top", title.hjust = 0,
                          ticks.colour = "black", frame.colour = "black")
 )
 p_ld <- p_ld + shared_hex_fill + theme(legend.position = "none")
 p_cds <- p_cds + shared_hex_fill +
-  theme(legend.position = "top",
-        legend.direction = "horizontal",
+  theme(legend.position = "right",
+        legend.direction = "vertical",
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 6))
-
-## ggplot places the legend below the subtitle; swap those gtable rows so
-## the colourbar sits above the correlation subtitle in panel E.
-g_cds <- ggplotGrob(p_cds)
-guide_row <- unique(g_cds$layout$t[g_cds$layout$name == "guide-box-top"])
-sub_row <- unique(g_cds$layout$t[g_cds$layout$name == "subtitle"])
-if (length(guide_row) == 1 && length(sub_row) == 1 && guide_row != sub_row) {
-  h <- g_cds$heights
-  g_cds$heights[c(sub_row, guide_row)] <- h[c(guide_row, sub_row)]
-  for (i in seq_len(nrow(g_cds$layout))) {
-    if (g_cds$layout$t[i] == sub_row && g_cds$layout$b[i] == sub_row) {
-      g_cds$layout$t[i] <- guide_row; g_cds$layout$b[i] <- guide_row
-    } else if (g_cds$layout$t[i] == guide_row && g_cds$layout$b[i] == guide_row) {
-      g_cds$layout$t[i] <- sub_row; g_cds$layout$b[i] <- sub_row
-    }
-  }
-}
 p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
 
 ## ---- H: per-gene piN/piS vs expression ----------------------------------
@@ -4172,9 +4155,7 @@ draw_figure3 <- function() {
     1, 3, widths = unit(c(1/3, d_w, e_w), "npc"))))
   print(p_msmc, vp = viewport(layout.pos.row = 1, layout.pos.col = 1))
   print(p_ld,   vp = viewport(layout.pos.row = 1, layout.pos.col = 2))
-  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 3))
-  grid.draw(g_cds)
-  popViewport()
+  print(p_cds,  vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
   popViewport(2)
 
   pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 1:6))
