@@ -4106,6 +4106,23 @@ p_cds <- p_cds + shared_hex_fill +
         legend.direction = "horizontal",
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 6))
+
+## ggplot places the legend below the subtitle; swap those gtable rows so
+## the colourbar sits above the correlation subtitle in panel E.
+g_cds <- ggplotGrob(p_cds)
+guide_row <- unique(g_cds$layout$t[g_cds$layout$name == "guide-box-top"])
+sub_row <- unique(g_cds$layout$t[g_cds$layout$name == "subtitle"])
+if (length(guide_row) == 1 && length(sub_row) == 1 && guide_row != sub_row) {
+  h <- g_cds$heights
+  g_cds$heights[c(sub_row, guide_row)] <- h[c(guide_row, sub_row)]
+  for (i in seq_len(nrow(g_cds$layout))) {
+    if (g_cds$layout$t[i] == sub_row && g_cds$layout$b[i] == sub_row) {
+      g_cds$layout$t[i] <- guide_row; g_cds$layout$b[i] <- guide_row
+    } else if (g_cds$layout$t[i] == guide_row && g_cds$layout$b[i] == guide_row) {
+      g_cds$layout$t[i] <- sub_row; g_cds$layout$b[i] <- sub_row
+    }
+  }
+}
 p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
 
 ## ---- H: per-gene piN/piS vs expression ----------------------------------
@@ -4155,7 +4172,9 @@ draw_figure3 <- function() {
     1, 3, widths = unit(c(1/3, d_w, e_w), "npc"))))
   print(p_msmc, vp = viewport(layout.pos.row = 1, layout.pos.col = 1))
   print(p_ld,   vp = viewport(layout.pos.row = 1, layout.pos.col = 2))
-  print(p_cds,  vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
+  pushViewport(viewport(layout.pos.row = 1, layout.pos.col = 3))
+  grid.draw(g_cds)
+  popViewport()
   popViewport(2)
 
   pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 1:6))
