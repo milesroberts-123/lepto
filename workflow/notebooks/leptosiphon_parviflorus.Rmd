@@ -4090,17 +4090,18 @@ hex_max <- max(c(
 ))
 
 shared_hex_fill <- scale_fill_scico(
-  palette = "lapaz", direction = -1, limits = c(1, hex_max),
-  trans = "log10", breaks = c(1, 10, 100),
+  palette = "nuuk", direction = -1, begin = 0.1, end = 0.9,
+  limits = c(1, hex_max), trans = "log10", breaks = c(1, 10, 100),
   name = "Number of\nwindows",
-  guide = guide_colorbar(barwidth = unit(2.2, "mm"),
-                         barheight = unit(16, "mm"),
+  guide = guide_colorbar(barwidth = unit(22, "mm"),
+                         barheight = unit(2.2, "mm"),
                          title.position = "top", title.hjust = 0,
                          ticks.colour = "black", frame.colour = "black")
 )
 p_ld <- p_ld + shared_hex_fill + theme(legend.position = "none")
 p_cds <- p_cds + shared_hex_fill +
-  theme(legend.position = "right",
+  theme(legend.position = "top",
+        legend.direction = "horizontal",
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 6))
 p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
