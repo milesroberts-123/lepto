@@ -3951,6 +3951,8 @@ corr_sub <- function(st, n) {
       "," ~ n[eff] == .(as.integer(st[["n_eff"]]))))
 }
 
+hex_bins <- 35
+
 p_ld <- if (nrow(ld_pi) < 50) {
   ggplot() + theme_void()
 } else {
@@ -3962,7 +3964,7 @@ p_ld <- if (nrow(ld_pi) < 50) {
                         NULL
                       })
   ggplot(ld_pi, aes(x = mean_r2_direct, y = pi4)) +
-    geom_point(alpha = 0.2, size = 0.7) +
+    geom_hex(bins = hex_bins) +
     geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
                 linewidth = 0.4, formula = y ~ x) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 1.5) +
@@ -3995,7 +3997,7 @@ p_cds <- if (nrow(cds_pi1) < 50) {
                             NULL
                           })
   ggplot(cds_pi1, aes(x = cds_density, y = pi4)) +
-    geom_point(alpha = 0.3, size = 0.7) +
+    geom_hex(bins = hex_bins) +
     geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
                 formula = y ~ x) +
     labs(x = "CDS density", y = "\u03c04",
@@ -4064,7 +4066,7 @@ e_stats_td <- tryCatch(
   })
 
 p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
-  geom_point(alpha = 0.2, size = 0.7) +
+  geom_hex(bins = hex_bins) +
   geom_smooth(method = "lm", colour = col_pink, linewidth = 0.4,
               formula = y ~ x) +
   labs(x = "CDS density", y = "Tajima's D\n(4-fold, pool 1P)",
@@ -4073,6 +4075,30 @@ p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
         aspect.ratio = 1,
         plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+
+## Shared hexbin fill scale/legend for panels D, E, and G. Compute the
+## maximum bin count from the built layers so all three panels use the same
+## colour limits, then show the single legend on E.
+hex_max <- max(c(
+  max(ggplot_build(p_ld)$data[[1]]$count, na.rm = TRUE),
+  max(ggplot_build(p_cds)$data[[1]]$count, na.rm = TRUE),
+  max(ggplot_build(p_tajd_cds)$data[[1]]$count, na.rm = TRUE)
+))
+
+shared_hex_fill <- scale_fill_scico(
+  palette = "lapaz", direction = -1, limits = c(0, hex_max),
+  name = "Number of\nwindows",
+  guide = guide_colorbar(barwidth = unit(2.2, "mm"),
+                         barheight = unit(16, "mm"),
+                         title.position = "top", title.hjust = 0,
+                         ticks.colour = "black", frame.colour = "black")
+)
+p_ld <- p_ld + shared_hex_fill + theme(legend.position = "none")
+p_cds <- p_cds + shared_hex_fill +
+  theme(legend.position = "right",
+        legend.title = element_text(size = 7),
+        legend.text = element_text(size = 6))
+p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
 
 ## ---- H: per-gene piN/piS vs expression ----------------------------------
 
