@@ -4097,7 +4097,7 @@ shared_hex_fill <- scale_fill_scico(
   name = "Number of windows",
   guide = guide_colorbar(barwidth = unit(22, "mm"),
                          barheight = unit(2.2, "mm"),
-                         title.position = "top", title.hjust = 0,
+                         title.position = "bottom", title.hjust = 0,
                          ticks.colour = "black", frame.colour = "black")
 )
 p_ld <- p_ld + shared_hex_fill + theme(legend.position = "none")
