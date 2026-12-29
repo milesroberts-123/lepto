@@ -1194,8 +1194,8 @@ save_fig(last_plot(), "mpileup_depth_histogram", width_mm = 183, height_mm = 140
 
 ```{r}
 
-kmc_hist_hap1 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap1.33.hist", header=F)
-kmc_hist_hap2 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap2.33.hist", header=F)
+kmc_hist_hap1 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap1.hist", header=F)
+kmc_hist_hap2 <- read.table("/global/scratch/users/milesroberts/brandvain_lab_projects/lepto/workflow/hap2.hist", header=F)
 
 kmc_hist_hap1$ref <- "hap1"
 kmc_hist_hap2$ref <- "hap2"
@@ -1212,7 +1212,7 @@ ggplot(kmc_hist, aes(x = V1, y = V2, color = ref)) +
   scale_color_scico_d(palette = "acton", direction = -1, begin = 0.05, end = 0.95) +
   scale_y_continuous(labels = scales::comma) + # Cleans up large scientific notation numbers
   labs(
-    title = "Reference k-mer histogram (86% of 33-mers are unique)",
+    title = "Reference k-mer histogram (86% of 31-mers are unique)",
     x = "K-mer count",
     y = "Number of k-mers with count",
     color = "Haplotype"
