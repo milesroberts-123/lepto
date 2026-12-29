@@ -4064,7 +4064,7 @@ p_tajd <- ggplot(data.table(td = td_gene), aes(x = td)) +
   pub_theme +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
         aspect.ratio = 1,
-        plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+        plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95))
 
 ## ---- G: per-window Tajima's D vs CDS density (500 kb windows) -----------
 
