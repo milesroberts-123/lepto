@@ -3964,6 +3964,8 @@ p_ld <- if (nrow(ld_pi) < 50) {
     geom_point(alpha = 0.2, size = 0.7) +
     geom_smooth(data = ld_pi_filt, method = "lm", colour = col_pink,
                 linewidth = 0.4, formula = y ~ x) +
+    annotate("rect", xmin = 0.3, xmax = 0.65, ymin = -Inf, ymax = Inf,
+             fill = NA, colour = col_pink, linewidth = 0.35) +
     ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 0.45) +
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
     theme(zoom = element_rect(colour = col_pink, linewidth = 0.4,
