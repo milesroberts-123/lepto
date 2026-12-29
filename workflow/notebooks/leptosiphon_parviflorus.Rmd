@@ -4025,13 +4025,15 @@ piNpiS_genes <- merge(piNpiS_genes, piS, by = c("chrom", "start", "end"))
 piNpiS_genes[, piNpiS := piN / piS]
 piNpiS_genes <- piNpiS_genes[is.finite(piN) & is.finite(piS) & piS > 0 &
                                is.finite(piNpiS)]
+piNpiS_genes <- piNpiS_genes[piNpiS > 0]
 piNpiS_med <- median(piNpiS_genes$piNpiS, na.rm = TRUE)
 
 p_pinpis <- ggplot(piNpiS_genes, aes(x = piNpiS)) +
   geom_density(fill = col_pink, alpha = 0.35, colour = col_pink, linewidth = 0.4) +
   geom_vline(xintercept = 1, linetype = 2, colour = "grey45", linewidth = 0.3) +
   geom_vline(xintercept = piNpiS_med, colour = "grey20", linewidth = 0.35) +
-  labs(x = "\u03c0N/\u03c0S per gene (pool 1)", y = "density",
+  scale_x_log10() +
+  labs(x = "\u03c0N/\u03c0S per gene (pool 1, log10)", y = "density",
        subtitle = bquote(atop(n == .(format(nrow(piNpiS_genes), big.mark = ",")) ~ "genes",
                               median == .(sprintf("%.3f", piNpiS_med))))) +
   pub_theme +
@@ -4068,7 +4070,8 @@ expr_all[, gene := as.character(GeneID)]
 
 pinpis_expr <- merge(piNpiS_genes[, .(gene, piNpiS)],
                      expr_all[, .(gene, mean_exp)], by = "gene")
-pinpis_expr <- pinpis_expr[is.finite(piNpiS) & is.finite(mean_exp) & mean_exp > 0]
+pinpis_expr <- pinpis_expr[is.finite(piNpiS) & piNpiS > 0 &
+                             is.finite(mean_exp) & mean_exp > 0]
 
 ct_expr <- cor.test(pinpis_expr$mean_exp, pinpis_expr$piNpiS, method = "spearman",
                     exact = FALSE)
@@ -4076,8 +4079,9 @@ ct_expr <- cor.test(pinpis_expr$mean_exp, pinpis_expr$piNpiS, method = "spearman
 p_pinpis_expr <- ggplot(pinpis_expr, aes(x = mean_exp, y = piNpiS)) +
   geom_point(alpha = 0.18, size = 0.5) +
   scale_x_log10() +
+  scale_y_log10() +
   geom_smooth(method = "lm", formula = y ~ x, colour = col_pink, linewidth = 0.4) +
-  labs(x = "mean expression, TMM RPKM (log10)", y = "\u03c0N/\u03c0S",
+  labs(x = "mean expression, TMM RPKM (log10)", y = "\u03c0N/\u03c0S (log10)",
        subtitle = bquote(atop(rho == .(sprintf("%.2f", unname(ct_expr$estimate))) * "," ~
                                 p == .(format.pval(ct_expr$p.value, digits = 2, eps = 1e-300)),
                               n == .(format(nrow(pinpis_expr), big.mark = ",")) ~ "genes"))) +
