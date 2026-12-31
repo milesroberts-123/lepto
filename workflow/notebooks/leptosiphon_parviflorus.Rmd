@@ -3812,8 +3812,8 @@ tree_fst_grob <- grid.grabExpr(gridGraphics::grid.echo(function() {
   xl <- max(ape::node.depth.edgelength(nj_fst))
   plot(nj_fst, type = "phylogram", direction = "rightwards",
        cex = 0.55, font = 1, edge.width = 0.7, no.margin = TRUE,
-       show.tip.label = TRUE, label.offset = xl * 0.02,
-       x.lim = c(0, xl * 1.35), y.lim = c(0.5, length(pool_lab) + 0.5))
+       show.tip.label = TRUE, label.offset = xl * 0.015,
+       x.lim = c(0, xl * 1.22), y.lim = c(0.5, length(pool_lab) + 0.5))
 }))
 
 p_heat <- ggplot(heat_df, aes(x = x, y = y)) +
@@ -3904,6 +3904,8 @@ if (!file.exists(msmc_f)) {
 
   p_msmc <- p_msmc +
     geom_step(colour = col_pink, linewidth = 0.45) +
+    geom_hline(yintercept = 0.041 / (4 * mu_msmc), colour = "black",
+               linetype = "dotted", linewidth = 0.3, inherit.aes = FALSE) +
     annotate("text", x = 1.5e5, y = ne_1e5 * 1.75,
              label = sprintf("Tajima's D = %s",
                              gsub("-", "\u2212", sprintf("%.2f", td1))),
@@ -4083,12 +4085,12 @@ shared_hex_fill <- scale_fill_scico(
                          ticks.colour = "black", frame.colour = "black")
 )
 p_ld <- p_ld + shared_hex_fill + theme(legend.position = "none")
-p_cds <- p_cds + shared_hex_fill +
+p_cds <- p_cds + shared_hex_fill + theme(legend.position = "none")
+p_tajd_cds <- p_tajd_cds + shared_hex_fill +
   theme(legend.position = "right",
         legend.direction = "vertical",
         legend.title = element_text(size = 7),
         legend.text = element_text(size = 6))
-p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
 
 ## ---- H: per-gene piN/piS vs expression ----------------------------------
 
