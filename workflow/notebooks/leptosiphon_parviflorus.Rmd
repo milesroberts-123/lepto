@@ -3940,7 +3940,7 @@ if (!file.exists(msmc_f)) {
                  frac(0.041, 4 %*% 7 %*% 10^-9) ~ "=" ~ 1.3 %*% 10^6),
              size = 2.4, colour = "black", hjust = 1, vjust = 1) +
     annotate("segment", x = 2.3e6, xend = 2.3e6,
-             y = 8.0e6, yend = 1.48e6,
+             y = 8.0e6, yend = 2.3e6,
              colour = "black", linewidth = 0.25,
              arrow = arrow(length = unit(1.2, "mm"), type = "closed")) +
     annotate("text", x = 4.2e6, y = 3.0e4,
