@@ -1830,8 +1830,8 @@ make_syn_plot <- function(ids, flips = character(0)) {
     pick_seqs(all_of(ids))
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
   p <- p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
-    geom_seq(linewidth = 5) +
-    geom_bin_label(size = 3) +
+    geom_seq(linewidth = 6) +
+    geom_bin_label(size = 2.8) +
     scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none")
   sd <- as.data.frame(p$data$seqs)
   seq_text <- data.frame(
@@ -1841,7 +1841,7 @@ make_syn_plot <- function(ids, flips = character(0)) {
   )
   p <- p + geom_text(data = seq_text,
                      aes(x = x, y = y, label = label),
-                     colour = "white", size = 2.8, fontface = "bold")
+                     colour = "white", size = 2.3, fontface = "bold")
   pink25_id <- paste0(pink_prefix, "25")
   if (pink25_id %in% ids) {
     s25 <- sd[sd$seqs.seq_id == pink25_id, ]
