@@ -1743,12 +1743,9 @@ save_fig(last_plot(), "cds_vs_pi_point_pink_w500000", width_mm = 89, height_mm =
 
 # synteny plot
 
-```{r}
-#devtools::install_github("Jiawang1209/ggSynteny")
-#library(ggSynteny)
-
-#remotes::install_github("loukesio/ggsynteny", upgrade = "never")
+```{r synteny_plot}
 library(ggsynteny)
+library(gggenomes)
 
 # 1. Load — use the ORIGINAL files (not the _renamed copies)
 syn <- read_mcscanx("../results/mcscanx/collinearity/leptosiphon_all.collinearity",
@@ -1783,35 +1780,57 @@ syn$blocks <- syn$blocks |>
 stopifnot(!anyNA(syn$chromosomes$species), !anyNA(syn$blocks$species1),
           !anyNA(syn$blocks$species2), !anyNA(syn$chromosomes$chr))
 
-# 6. Optional: thin the ribbons (1669 blocks raw; package's own precedent is n>=20)
-#syn$blocks <- syn$blocks |> filter(n_genes >= 20)
+# 6. Drop Linanthus parryae; keep the two Leptosiphon haplotypes
+species_order <- c("Leptosiphon hap2", "Leptosiphon hap1")
+syn$chromosomes <- syn$chromosomes |> filter(species %in% species_order)
+syn$blocks <- syn$blocks |>
+  filter(species1 %in% species_order, species2 %in% species_order)
 
-# 7. Plot
-plot_synteny(syn,
-             species_order = c("Leptosiphon hap2", "Leptosiphon hap1", "Linanthus"),
-             palette = "casa_natal", chr_fill = "per_species")
+# 7. Convert to gggenomes tracks
+seq_tbl <- syn$chromosomes |>
+  mutate(seq_id = paste(species, chr, sep = "__"),
+         bin_id = species,
+         chr_label = chr,
+         length = size * 1e6) |>
+  arrange(match(species, species_order),
+          suppressWarnings(as.numeric(chr)), chr) |>
+  select(seq_id, bin_id, length, chr_label)
 
-ggsave(paste0("../../results/by-date/", today, "/synenty_all.pdf"), width = 18, height = 5)
+link_tbl <- syn$blocks |>
+  mutate(seq_id = paste(species1, chr1, sep = "__"),
+         seq_id2 = paste(species2, chr2, sep = "__"),
+         start = start1 * 1e6, end = end1 * 1e6,
+         start2 = start2 * 1e6, end2 = end2 * 1e6,
+         strand = ifelse(orientation == "minus", "-", "+")) |>
+  select(seq_id, start, end, seq_id2, start2, end2, strand, score, n_genes, orientation)
 
-# 8. subset to particular focal chromosomes, then plot
+# 8. Scaffold selection/reordering and manual flips (seq_id strings)
 picked <- list(
-  "Leptosiphon hap1" = c("25"),
   "Leptosiphon hap2" = c("1", "2", "3"),
-  "Linanthus"        = c("1", "2", "7")
+  "Leptosiphon hap1" = c("25")
 )
+picked_ids <- unlist(lapply(names(picked), function(sp) {
+  paste(sp, picked[[sp]], sep = "__")
+}), use.names = FALSE)
+flip_scaffolds <- character(0)   # e.g. c("Leptosiphon hap2__2")
 
-keep <- function(sp, chr) mapply(\(s, c) c %in% picked[[s]], sp, chr)   # unknown species -> dropped
+make_syn_plot <- function(ids, flips = character(0)) {
+  p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
+    pick_seqs(all_of(ids))
+  if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
+  p + geom_seq() + geom_link(offset = 0.15) +
+    geom_bin_label() + geom_seq_label(aes(label = chr_label))
+}
 
-sub_syn <- syn
+# 9. Full hap1/hap2 synteny (Linanthus dropped)
+p_syn_all <- make_syn_plot(seq_tbl$seq_id)
+ggsave(paste0("../../results/by-date/", today, "/synenty_all.pdf"),
+       p_syn_all, width = 18, height = 5)
 
-sub_syn$chromosomes <- syn$chromosomes |> filter(keep(species, chr))
-sub_syn$blocks      <- syn$blocks      |> filter(keep(species1, chr1), keep(species2, chr2))
-
-plot_synteny(sub_syn,
-             species_order = c("Leptosiphon hap2", "Leptosiphon hap1", "Linanthus"),
-             palette = "casa_natal", chr_fill = "per_species")
-
-ggsave(paste0("../../results/by-date/", today, "/synenty_hap1_scaffold_25.pdf"), width = 14, height = 5)
+# 10. Subset to selected scaffolds, in picked order, with optional flips
+p_syn_sub <- make_syn_plot(picked_ids, flip_scaffolds)
+ggsave(paste0("../../results/by-date/", today, "/synenty_hap1_scaffold_25.pdf"),
+       p_syn_sub, width = 14, height = 5)
 ```
 
 # linkage within single reads
