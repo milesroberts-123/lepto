@@ -1842,17 +1842,17 @@ make_syn_plot <- function(ids, flips = character(0)) {
   p <- p + geom_text(data = seq_text,
                      aes(x = x, y = y, label = label),
                      colour = "white", size = 2.8, fontface = "bold")
-  pink15_id <- paste0(pink_prefix, "15")
-  if (pink15_id %in% ids) {
-    s15 <- sd[sd$seqs.seq_id == pink15_id, ]
-    xlo <- min(s15$seqs.x, s15$seqs.xend)
-    xhi <- max(s15$seqs.x, s15$seqs.xend)
+  pink25_id <- paste0(pink_prefix, "25")
+  if (pink25_id %in% ids) {
+    s25 <- sd[sd$seqs.seq_id == pink25_id, ]
+    xlo <- min(s25$seqs.x, s25$seqs.xend)
+    xhi <- max(s25$seqs.x, s25$seqs.xend)
     xmid <- (xlo + xhi) / 2
     xhalf <- (xhi - xlo) / 2 + 0.015 * (max(sd$seqs.x, sd$seqs.xend) - min(sd$seqs.x, sd$seqs.xend))
     theta <- seq(0, 2 * pi, length.out = 200)
     p <- p + annotate("path",
                       x = xmid + xhalf * cos(theta),
-                      y = s15$seqs.y[1] - 0.25 + 0.30 * sin(theta),
+                      y = s25$seqs.y[1] - 0.25 + 0.30 * sin(theta),
                       colour = col_pink, linewidth = 0.8)
   }
   p
