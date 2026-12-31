@@ -3678,7 +3678,7 @@ cat("wrote", fig2_file, "\n")
 ```
 
 ```{r main_figure_3}
-# Composite figure 3: AAB / CDE, 184 x 155 mm.
+# Composite figure 3: AAB / CDE, 184 x 142 mm.
 #
 #   A  combined heatmap: lower triangle Fst, upper triangle pi-between,
 #      diagonal pi-within; NJ tree on Fst at left
@@ -4126,7 +4126,7 @@ draw_figure3 <- function() {
   grid.newpage()
   ## 2 x 3 panel grid with spacer row: AAB / CDE
   pushViewport(viewport(layout = grid.layout(
-    3, 3, heights = unit(c(0.47, 0.02, 0.51), "npc"),
+    3, 3, heights = unit(c(0.49, 0.02, 0.49), "npc"),
     widths = unit(rep(1/3, 3), "npc"))))
 
   print(p_heat, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:2))
@@ -4140,18 +4140,18 @@ draw_figure3 <- function() {
                                         gp = gpar(fontsize = 9, fontface = "bold"))
   tag2("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
   tag2("B", unit(2/3, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("C", unit(1, "mm"),                 unit(0.51, "npc") - unit(1, "mm"))
-  tag2("D", unit(1/3, "npc") + unit(1, "mm"), unit(0.51, "npc") - unit(1, "mm"))
-  tag2("E", unit(2/3, "npc") + unit(1, "mm"), unit(0.51, "npc") - unit(1, "mm"))
+  tag2("C", unit(1, "mm"),                 unit(0.49, "npc") - unit(1, "mm"))
+  tag2("D", unit(1/3, "npc") + unit(1, "mm"), unit(0.49, "npc") - unit(1, "mm"))
+  tag2("E", unit(2/3, "npc") + unit(1, "mm"), unit(0.49, "npc") - unit(1, "mm"))
   popViewport()
 }
 
 fig3_file <- file.path(fig3_dir, "main_figure_3.pdf")
-cairo_pdf(fig3_file, width = 184 / 25.4, height = 155 / 25.4, bg = "white")
+cairo_pdf(fig3_file, width = 184 / 25.4, height = 142 / 25.4, bg = "white")
 draw_figure3()
 invisible(dev.off())
 
-png(sub("\\.pdf$", ".png", fig3_file), width = 184, height = 155, units = "mm",
+png(sub("\\.pdf$", ".png", fig3_file), width = 184, height = 142, units = "mm",
     res = 600, bg = "white")
 draw_figure3()
 invisible(dev.off())
