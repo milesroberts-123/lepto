@@ -3817,8 +3817,9 @@ bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
 ## follow the tile borders exactly: bottom edge of each diagonal tile, then
 ## down its left edge to the next diagonal tile
 n_ord <- length(tree_row_ord)
-stair_x <- c(0.5, 1.5)
-stair_y <- c(n_ord - 0.5, n_ord - 0.5)
+## top-left vertical segment down the left edge of the first diagonal tile
+stair_x <- c(0.5, 0.5, 1.5)
+stair_y <- c(n_ord + 0.5, n_ord - 0.5, n_ord - 0.5)
 for (k in 2:n_ord) {
   stair_x <- c(stair_x, k - 0.5, k + 0.5)
   stair_y <- c(stair_y, n_ord + 0.5 - k, n_ord + 0.5 - k)
