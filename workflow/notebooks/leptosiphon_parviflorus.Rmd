@@ -3943,7 +3943,7 @@ if (!file.exists(msmc_f)) {
              y = 4.7e6, yend = 1.52e6,
              colour = "black", linewidth = 0.25,
              arrow = arrow(length = unit(1.2, "mm"), type = "closed")) +
-    annotate("text", x = 4.2e6, y = 2.0e4,
+    annotate("text", x = 4.2e6, y = 3.0e4,
              label = sprintf("Tajima's D = %s",
                              gsub("-", "\u2212", sprintf("%.2f", td1))),
              size = 2.4, colour = "grey25", hjust = 1, vjust = 0) +
@@ -3957,7 +3957,7 @@ if (!file.exists(msmc_f)) {
     annotate("text", x = 2.3e4, y = 9.5e4, label = "known MSMC2 artifact",
              size = 2.4, colour = "grey25", hjust = 0, vjust = 1) +
     scale_x_log10() +
-    scale_y_log10(expand = expansion(mult = c(0.05, 0.32))) +
+    scale_y_log10(expand = expansion(mult = c(0.05, 0.15))) +
     labs(x = "years ago", y = "Ne") +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
