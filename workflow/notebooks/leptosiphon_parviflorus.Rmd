@@ -3937,7 +3937,7 @@ if (!file.exists(msmc_f)) {
     annotate("text", x = 4.4e6, y = 6.0e6,
              label = expression(
                Ne == frac(pi, 4 * mu) ~ "=" ~
-                 frac(0.041, 4 * 7 * 10^-9) ~ "=" ~ 1.3 %*% 10^6),
+                 frac(0.041, 4 %*% 7 %*% 10^-9) ~ "=" ~ 1.3 %*% 10^6),
              size = 2.4, colour = "black", hjust = 1, vjust = 1) +
     annotate("segment", x = 2.2e6, xend = 1.6e6,
              y = 2.6e6, yend = 1.52e6,
