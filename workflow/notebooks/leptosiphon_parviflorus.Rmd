@@ -1860,6 +1860,7 @@ make_syn_plot <- function(ids, flips = character(0)) {
   if (pink25_id %in% ids) {
     s25 <- sd[sd$seqs.seq_id == pink25_id, ]
     xmid <- (min(s25$seqs.x, s25$seqs.xend) + max(s25$seqs.x, s25$seqs.xend)) / 2
+    xmid <- xmid - 0.001 * (x_max - x_min)
     p <- p + annotate("point", x = xmid, y = s25$seqs.y[1] - 0.21,
                       shape = 1, size = 3.6, colour = col_pink, stroke = 0.8)
   }
