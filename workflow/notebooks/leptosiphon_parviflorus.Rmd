@@ -3807,6 +3807,18 @@ bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
   gtable::gtable_filter(ggplotGrob(g), "guide-box")
 }
 
+## staircase separating the lower triangle (Fst) from diagonal + upper (pi)
+n_ord <- length(tree_row_ord)
+stair_x <- c(0.5)
+stair_y <- c(n_ord - 0.5)
+for (i in seq_len(n_ord - 1L)) {
+  stair_x <- c(stair_x, i + 0.5)
+  stair_y <- c(stair_y, n_ord + 0.5 - i - 0.5)
+  stair_x <- c(stair_x, i + 0.5)
+  stair_y <- c(stair_y, n_ord + 0.5 - i - 1)
+}
+stair_df <- data.frame(x = stair_x, y = stair_y)
+
 tree_fst_grob <- grid.grabExpr(gridGraphics::grid.echo(function() {
   par(mar = c(0, 0, 0, 0), xpd = NA, bg = NA)
   xl <- max(ape::node.depth.edgelength(nj_fst))
@@ -3821,6 +3833,9 @@ p_heat <- ggplot(heat_df, aes(x = x, y = y)) +
             colour = "white", linewidth = 0.3) +
   geom_text(aes(label = label, colour = text_col), size = 2.0,
             show.legend = FALSE) +
+  geom_path(data = stair_df, aes(x = x, y = y), inherit.aes = FALSE,
+            colour = "black", linewidth = 0.8,
+            linejoin = "mitre", lineend = "square") +
   scale_fill_identity() +
   scale_colour_identity() +
   annotation_custom(tree_fst_grob, xmin = -5.55, xmax = 0.48,
