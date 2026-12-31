@@ -1,3 +1,4 @@
+*.fastq.gz
 *.ps
 bundles/
 benchmarks/
