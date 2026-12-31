@@ -1859,15 +1859,9 @@ make_syn_plot <- function(ids, flips = character(0)) {
   pink25_id <- paste0(pink_prefix, "25")
   if (pink25_id %in% ids) {
     s25 <- sd[sd$seqs.seq_id == pink25_id, ]
-    xlo <- min(s25$seqs.x, s25$seqs.xend)
-    xhi <- max(s25$seqs.x, s25$seqs.xend)
-    xmid <- (xlo + xhi) / 2
-    xhalf <- (xhi - xlo) / 2 + 0.0055 * (max(sd$seqs.x, sd$seqs.xend) - min(sd$seqs.x, sd$seqs.xend))
-    theta <- seq(0, 2 * pi, length.out = 200)
-    p <- p + annotate("path",
-                      x = xmid + xhalf * cos(theta),
-                      y = s25$seqs.y[1] - 0.06 + 0.20 * sin(theta),
-                      colour = col_pink, linewidth = 0.8)
+    xmid <- (min(s25$seqs.x, s25$seqs.xend) + max(s25$seqs.x, s25$seqs.xend)) / 2
+    p <- p + annotate("point", x = xmid, y = s25$seqs.y[1] - 0.21,
+                      shape = 1, size = 3.6, colour = col_pink, stroke = 0.8)
   }
   p
 }
