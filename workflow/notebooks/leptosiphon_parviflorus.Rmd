@@ -1862,7 +1862,7 @@ make_syn_plot <- function(ids, flips = character(0)) {
     xlo <- min(s25$seqs.x, s25$seqs.xend)
     xhi <- max(s25$seqs.x, s25$seqs.xend)
     xmid <- (xlo + xhi) / 2
-    xhalf <- (xhi - xlo) / 2 + 0.002 * (max(sd$seqs.x, sd$seqs.xend) - min(sd$seqs.x, sd$seqs.xend))
+    xhalf <- (xhi - xlo) / 2 + 0.0055 * (max(sd$seqs.x, sd$seqs.xend) - min(sd$seqs.x, sd$seqs.xend))
     theta <- seq(0, 2 * pi, length.out = 200)
     p <- p + annotate("path",
                       x = xmid + xhalf * cos(theta),
