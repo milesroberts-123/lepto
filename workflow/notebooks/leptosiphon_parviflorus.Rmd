@@ -1831,11 +1831,19 @@ make_syn_plot <- function(ids, flips = character(0)) {
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
   p <- p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
     geom_seq(linewidth = 3) +
-    geom_bin_label() + geom_seq_label(aes(label = chr_label)) +
+    geom_bin_label() +
     scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none")
+  sd <- as.data.frame(p$data$seqs)
+  seq_text <- data.frame(
+    x = (sd$seqs.x + sd$seqs.xend) / 2,
+    y = sd$seqs.y,
+    label = sd$seqs.chr_label
+  )
+  p <- p + geom_text(data = seq_text,
+                     aes(x = x, y = y, label = label),
+                     colour = "white", size = 2.2, fontface = "bold")
   pink15_id <- paste0(pink_prefix, "15")
   if (pink15_id %in% ids) {
-    sd <- as.data.frame(p$data$seqs)
     s15 <- sd[sd$seqs.seq_id == pink15_id, ]
     xlo <- min(s15$seqs.x, s15$seqs.xend)
     xhi <- max(s15$seqs.x, s15$seqs.xend)
