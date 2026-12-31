@@ -1801,8 +1801,14 @@ link_tbl <- syn$blocks |>
          seq_id2 = paste(species2, chr2, sep = "__"),
          start = start1 * 1e6, end = end1 * 1e6,
          start2 = start2 * 1e6, end2 = end2 * 1e6,
-         strand = ifelse(orientation == "minus", "-", "+")) |>
-  select(seq_id, start, end, seq_id2, start2, end2, strand, score, n_genes, orientation)
+         strand = ifelse(orientation == "minus", "-", "+"),
+         hap1_key = case_when(
+           str_detect(seq_id, "^Leptosiphon hap1__") ~ seq_id,
+           str_detect(seq_id2, "^Leptosiphon hap1__") ~ seq_id2,
+           TRUE ~ NA_character_
+         )) |>
+  select(seq_id, start, end, seq_id2, start2, end2, strand, score, n_genes,
+         orientation, hap1_key)
 
 # 8. Scaffold selection/reordering and manual flips (seq_id strings)
 picked <- list(
@@ -1816,11 +1822,18 @@ picked_ids <- unlist(lapply(names(picked), function(sp) {
 flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon hap2__17", "Leptosiphon hap1__6")   # e.g. c("Leptosiphon hap2__2")
 
 make_syn_plot <- function(ids, flips = character(0)) {
+  hap1_ids <- ids[str_detect(ids, "^Leptosiphon hap1__")]
+  hap2_ids <- ids[str_detect(ids, "^Leptosiphon hap2__")]
+  hap1_cols <- setNames(scales::hue_pal()(length(hap1_ids)), hap1_ids)
+  seq_cols <- c(hap1_cols, setNames(rep("grey65", length(hap2_ids)), hap2_ids))
   p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
     pick_seqs(all_of(ids))
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
-  p + geom_seq() + geom_link(offset = 0.15) +
-    geom_bin_label() + geom_seq_label(aes(label = chr_label))
+  p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
+    geom_seq(aes(colour = seq_id), linewidth = 1.2) +
+    geom_bin_label() + geom_seq_label(aes(label = chr_label)) +
+    scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none") +
+    scale_colour_manual(values = seq_cols, guide = "none")
 }
 
 # 9. Full hap1/hap2 synteny (Linanthus dropped)
