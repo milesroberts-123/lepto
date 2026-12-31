@@ -1781,7 +1781,9 @@ stopifnot(!anyNA(syn$chromosomes$species), !anyNA(syn$blocks$species1),
           !anyNA(syn$blocks$species2), !anyNA(syn$chromosomes$chr))
 
 # 6. Drop Linanthus parryae; keep the two Leptosiphon haplotypes
-species_order <- c("Leptosiphon hap2", "Leptosiphon hap1")
+species_order <- c("L. parviflorus white", "L. parviflorus pink")
+white_prefix <- paste0(species_order[1], "__")
+pink_prefix <- paste0(species_order[2], "__")
 syn$chromosomes <- syn$chromosomes |> filter(species %in% species_order)
 syn$blocks <- syn$blocks |>
   filter(species1 %in% species_order, species2 %in% species_order)
@@ -1803,8 +1805,8 @@ link_tbl <- syn$blocks |>
          start2 = start2 * 1e6, end2 = end2 * 1e6,
          strand = ifelse(orientation == "minus", "-", "+"),
          hap1_key = case_when(
-           str_detect(seq_id, "^Leptosiphon hap1__") ~ seq_id,
-           str_detect(seq_id2, "^Leptosiphon hap1__") ~ seq_id2,
+           startsWith(seq_id, pink_prefix) ~ seq_id,
+           startsWith(seq_id2, pink_prefix) ~ seq_id2,
            TRUE ~ NA_character_
          )) |>
   select(seq_id, start, end, seq_id2, start2, end2, strand, score, n_genes,
@@ -1812,25 +1814,40 @@ link_tbl <- syn$blocks |>
 
 # 8. Scaffold selection/reordering and manual flips (seq_id strings)
 picked <- list(
-  "Leptosiphon hap2" = as.character(c(1, 4, 2, 6, 7, 5, 8, 15, 17, 10, 3, 11, 12, 14, 18, 13, 9, 16)),
-  "Leptosiphon hap1" = as.character(c(1, 6, 10, 14, 13, 12, 25, 2, 3, 16, 17, 11, 4, 5, 9, 15, 8, 7, 18))
+  "L. parviflorus white" = as.character(c(1, 4, 2, 6, 7, 5, 8, 15, 17, 10, 3, 11, 12, 14, 18, 13, 9, 16)),
+  "L. parviflorus pink" = as.character(c(1, 6, 10, 14, 13, 25, 12, 2, 3, 16, 17, 11, 4, 5, 9, 15, 8, 7, 18))
 )
 picked_ids <- unlist(lapply(names(picked), function(sp) {
   paste(sp, picked[[sp]], sep = "__")
 }), use.names = FALSE)
 
-flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon hap2__17", "Leptosiphon hap2__8", "Leptosiphon hap1__6", "Leptosiphon hap1__5", "Leptosiphon hap1__9", "Leptosiphon hap1__8")   # e.g. c("Leptosiphon hap2__2")
+flip_scaffolds <- c("L. parviflorus white__1", "L. parviflorus white__4", "L. parviflorus white__8", "L. parviflorus white__17", "L. parviflorus pink__5", "L. parviflorus pink__6", "L. parviflorus pink__8", "L. parviflorus pink__9", "L. parviflorus pink__25")
 
 make_syn_plot <- function(ids, flips = character(0)) {
-  hap1_ids <- ids[str_detect(ids, "^Leptosiphon hap1__")]
+  hap1_ids <- ids[startsWith(ids, pink_prefix)]
   hap1_cols <- setNames(scico::scico(length(hap1_ids), palette = "hawaii"), hap1_ids)
   p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
     pick_seqs(all_of(ids))
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
-  p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
+  p <- p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
     geom_seq(linewidth = 3) +
     geom_bin_label() + geom_seq_label(aes(label = chr_label)) +
     scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none")
+  pink15_id <- paste0(pink_prefix, "15")
+  if (pink15_id %in% ids) {
+    sd <- as.data.frame(p$data$seqs)
+    s15 <- sd[sd$seqs.seq_id == pink15_id, ]
+    xlo <- min(s15$seqs.x, s15$seqs.xend)
+    xhi <- max(s15$seqs.x, s15$seqs.xend)
+    xmid <- (xlo + xhi) / 2
+    xhalf <- (xhi - xlo) / 2 + 0.015 * (max(sd$seqs.x, sd$seqs.xend) - min(sd$seqs.x, sd$seqs.xend))
+    theta <- seq(0, 2 * pi, length.out = 200)
+    p <- p + annotate("path",
+                      x = xmid + xhalf * cos(theta),
+                      y = s15$seqs.y[1] - 0.25 + 0.30 * sin(theta),
+                      colour = col_pink, linewidth = 0.8)
+  }
+  p
 }
 
 # 9. Full hap1/hap2 synteny (Linanthus dropped)
