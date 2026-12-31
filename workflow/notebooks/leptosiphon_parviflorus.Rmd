@@ -4106,7 +4106,7 @@ p_tajd_cds <- p_tajd_cds + shared_hex_fill + theme(legend.position = "none")
 ## separate horizontal shared colourbar drawn below CDE
 hex_legend_plot <- ggplot(data.frame(x = 1, y = 1, fill = 1),
                           aes(x, y, fill = fill)) +
-  geom_point(alpha = 0, size = 0.1) +
+  geom_tile(width = 0.1, height = 0.1, alpha = 0) +
   shared_hex_fill +
   guides(fill = guide_colorbar(barwidth = unit(45, "mm"),
                                barheight = unit(2.4, "mm"),
