@@ -1752,8 +1752,8 @@ syn <- read_mcscanx("../results/mcscanx/collinearity/leptosiphon_all.collinearit
                     "../results/mcscanx/collinearity/leptosiphon_all.gff")
 
 # 2. Display labels: keys = the token before the first dot of the mangled species
-sp_fix <- c("hap1" = "Leptosiphon hap1",
-            "hap2" = "Leptosiphon hap2",
+sp_fix <- c("hap1" = "L. parviflorus pink",
+            "hap2" = "L. parviflorus white",
             "lin"  = "Linanthus",
             "linanthus" = "Linanthus")   # covers both mcscanx-key spellings
 
@@ -1812,14 +1812,14 @@ link_tbl <- syn$blocks |>
 
 # 8. Scaffold selection/reordering and manual flips (seq_id strings)
 picked <- list(
-  "Leptosiphon hap2" = as.character(c(1, 4, 2, 6, 7, 5, 15, 17, 10, 9, 11, 12, 13, 14, 16, 18)),
-  "Leptosiphon hap1" = as.character(c(1, 6, 10, 14, 13, 12, 2, 3, 16, 17, 11, 4, 5, 7, 8, 9, 15, 18))
+  "Leptosiphon hap2" = as.character(c(1, 4, 2, 6, 7, 5, 8, 15, 17, 10, 3, 11, 12, 14, 18, 13, 9, 16)),
+  "Leptosiphon hap1" = as.character(c(1, 6, 10, 14, 13, 12, 25, 2, 3, 16, 17, 11, 4, 5, 9, 15, 8, 7, 18))
 )
 picked_ids <- unlist(lapply(names(picked), function(sp) {
   paste(sp, picked[[sp]], sep = "__")
 }), use.names = FALSE)
 
-flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon hap2__17", "Leptosiphon hap1__6")   # e.g. c("Leptosiphon hap2__2")
+flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon hap2__17", "Leptosiphon hap2__8", "Leptosiphon hap1__6", "Leptosiphon hap1__5", "Leptosiphon hap1__9", "Leptosiphon hap1__8")   # e.g. c("Leptosiphon hap2__2")
 
 make_syn_plot <- function(ids, flips = character(0)) {
   hap1_ids <- ids[str_detect(ids, "^Leptosiphon hap1__")]
