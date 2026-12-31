@@ -3678,17 +3678,16 @@ cat("wrote", fig2_file, "\n")
 ```
 
 ```{r main_figure_3}
-# Composite figure 3: AAABBB / CCDDEE / FFGGHH, 184 x 199 mm.
+# Composite figure 3: AAA / BCD / EEG, 184 x 199 mm.
 #
-#   A  4-fold pi within/between heatmap (diagonal pi4, off-diagonal pi-between)
-#   B  4-fold Fst heatmap, sharing A's sample axis
-#   C  MSMC2 demographic history (callable mask, bootstrap bounds) and
+#   A  combined heatmap: lower triangle Fst, upper triangle pi-between,
+#      diagonal pi-within; NJ tree on Fst at left
+#   B  pool-1P 500 kb windows: pi4 vs 1 - mean direct LD r2
+#   C  pool-1P 500 kb windows: pi4 vs CDS density
+#   D  pool-1P 500 kb windows: Tajima's D (4-fold) vs CDS density
+#   E  MSMC2 demographic history (callable mask, bootstrap bounds) and
 #      genome-wide four-fold Tajima's D values for the eight pools
-#   D  pool-1P 500 kb windows: pi4 vs mean direct LD r2
-#   E  pool-1P 500 kb windows: pi4 vs CDS density
-#   F  per-gene Tajima's D in pool 1P at four-fold sites
-#   G  per-window Tajima's D vs gene density (500 kb windows)
-#   H  per-gene piN/piS vs mean expression across the 20 RNA-seq libraries
+#   G  per-gene piN/piS vs mean expression across the 20 RNA-seq libraries
 #
 # Panels read their inputs directly so this section does not depend on the
 # exploration chunks above having been run in order.
@@ -3700,7 +3699,7 @@ dir.create(fig3_dir, showWarnings = FALSE, recursive = TRUE)
 
 pool_lab <- c("1P", "1W", "2P", "2W", "3P", "3W", "4P", "4W")
 
-## ---- A: pi4 within / between -------------------------------------------
+## ---- A: combined Fst / pi heatmap + Fst NJ tree -------------------------
 
 read_pi4 <- function(f) {
   x <- fread(f)
@@ -3733,22 +3732,55 @@ pi_mat[cbind(pi_long$j, pi_long$i)] <- pi_long$pi
 diag(pi_mat) <- pi4$theta_pi[seq_len(n_pi)]
 rownames(pi_mat) <- colnames(pi_mat) <- pool_lab[seq_len(n_pi)]
 
-pi_df <- as.data.frame(pi_mat) %>%
-  rownames_to_column("row") %>%
-  pivot_longer(-row, names_to = "col", values_to = "pi") %>%
-  mutate(row = factor(row, levels = pool_lab),
-         col = factor(col, levels = pool_lab)) %>%
-  filter(as.integer(row) >= as.integer(col))
+## Fst matrix for the lower triangle and the NJ tree
+fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
+fst_mat[, fst := pool_lab[seq_len(.N)]]
+setnames(fst_mat, c("fst", pool_lab[seq_len(ncol(fst_mat) - 1)]))
+fst_wide <- as.matrix(fst_mat[, ..pool_lab])
+rownames(fst_wide) <- fst_mat$fst
+fst_wide <- (fst_wide + t(fst_wide)) / 2
+diag(fst_wide) <- 0
 
-## lower triangle: row r keeps its first r cells, left-aligned, so the left
-## edge is vertical and the hypotenuse runs from the 1P cell down to 4W
-pi_df <- pi_df %>%
-  mutate(r_i = as.integer(row), c_i = as.integer(col),
-         xi = c_i,
-         yi = length(pool_lab) + 1 - r_i)
+pi_lim <- range(c(diag(pi_mat), pi_mat[upper.tri(pi_mat)]), na.rm = TRUE)
+fst_lim <- range(fst_wide[lower.tri(fst_wide)], na.rm = TRUE)
 
-## colourbar grob pulled from a donor plot with the same fill scale, so the
-## legends can be drawn inside the empty half of each triangular heatmap
+heat_df <- data.table(
+  i = rep(seq_along(pool_lab), each = length(pool_lab)),
+  j = rep(seq_along(pool_lab), times = length(pool_lab))
+)
+heat_df[, `:=`(
+  row = pool_lab[i],
+  col = pool_lab[j],
+  x = j,
+  y = length(pool_lab) + 1L - i,
+  type = fifelse(i == j, "pi_within",
+                 fifelse(j > i, "pi_between", "fst"))
+)]
+heat_df[, value := fcase(
+  type == "fst", fst_wide[cbind(i, j)],
+  type == "pi_between", pi_mat[cbind(i, j)],
+  default = diag(pi_mat)[i]
+)]
+
+pal_cols <- function(v, palette, limits) {
+  t <- (v - limits[1]) / diff(limits)
+  cols <- scico::scico(256, palette = palette, direction = -1)
+  idx <- pmax(1L, pmin(256L, round(t * 255) + 1L))
+  cols[idx]
+}
+fill_lum <- function(cols) {
+  rgb <- grDevices::col2rgb(cols)
+  (0.2126 * rgb[1, ] + 0.7152 * rgb[2, ] + 0.0722 * rgb[3, ]) / 255
+}
+
+heat_df[, fill_col := fifelse(type == "fst",
+                              pal_cols(value, "davos", fst_lim),
+                              pal_cols(value, "bilbao", pi_lim))]
+heat_df[, text_col := ifelse(fill_lum(fill_col) < 0.55, "white", "grey10")]
+heat_df[, label := fifelse(type == "fst", sprintf("%.2f", value),
+                           sprintf("%.3f", value))]
+
+## colourbar grob pulled from a donor plot with the same fill scale
 bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
   d <- data.frame(x = 1, y = seq(limits[1], limits[2], length.out = 50))
   g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
@@ -3762,87 +3794,45 @@ bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
   gtable::gtable_filter(ggplotGrob(g), "guide-box")
 }
 
-## text colour follows the fill actually drawn, so labels stay legible on any
-## scico palette
-text_on_pal <- function(v, palette, direction = 1) {
-  rng <- range(v, na.rm = TRUE)
-  t <- (v - rng[1]) / diff(rng)
-  cols <- scico::scico(256, palette = palette, direction = direction)
-  idx <- pmax(1L, pmin(256L, round(t * 255) + 1L))
-  rgb <- grDevices::col2rgb(cols[idx])
-  lum <- (0.2126 * rgb[1, ] + 0.7152 * rgb[2, ] + 0.0722 * rgb[3, ]) / 255
-  ifelse(lum < 0.55, "white", "grey10")
-}
+## NJ tree based on Fst, with tip order matched to the heatmap rows
+nj_fst <- ape::nj(as.dist(fst_wide))
+nj_fst <- ape::rotateConstr(nj_fst, rev(pool_lab))
+tree_fst_grob <- grid.grabExpr(gridGraphics::grid.echo(function() {
+  par(mar = c(0, 0, 0, 0), xpd = NA, bg = NA)
+  xl <- max(ape::node.depth.edgelength(nj_fst))
+  plot(nj_fst, type = "phylogram", direction = "rightwards",
+       cex = 0.55, font = 1, edge.width = 0.7, no.margin = TRUE,
+       show.tip.label = TRUE, label.offset = xl * 0.03,
+       x.lim = c(0, xl * 1.9), y.lim = c(0.5, length(pool_lab) + 0.5))
+}))
 
-p_pi4 <- ggplot(pi_df, aes(x = xi, y = yi, fill = pi)) +
-  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
-  geom_text(aes(label = sprintf("%.3f", pi),
-                colour = text_on_pal(pi, "bilbao", direction = -1)),
-            size = 2.1, show.legend = FALSE) +
+p_heat <- ggplot(heat_df, aes(x = x, y = y)) +
+  geom_tile(aes(fill = fill_col), width = 1, height = 1,
+            colour = "white", linewidth = 0.3) +
+  geom_text(aes(label = label, colour = text_col), size = 2.0,
+            show.legend = FALSE) +
+  scale_fill_identity() +
   scale_colour_identity() +
-  scale_fill_scico(palette = "bilbao", name = "\u03c04", direction = -1) +
+  annotation_custom(tree_fst_grob, xmin = -5.55, xmax = 0.45,
+                    ymin = 0.5, ymax = 8.5) +
+  annotation_custom(bar_grob(expression(pi[4]), "bilbao", direction = -1,
+                             limits = pi_lim),
+                    xmin = 9.1, xmax = 10.3, ymin = 4.6, ymax = 8.0) +
+  annotation_custom(bar_grob("Fst", "davos", direction = -1,
+                             limits = fst_lim),
+                    xmin = 9.1, xmax = 10.3, ymin = 1.0, ymax = 4.4) +
   scale_x_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
-                     expand = expansion(add = 0.35), position = "bottom") +
-  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = pool_lab, expand = expansion(add = 0.35)) +
-  labs(subtitle = NULL) +
-  annotation_custom(bar_grob("\u03c04", "bilbao", direction = -1,
-                   limits = range(pi_df$pi, na.rm = TRUE)),
-                    xmin = 6.9, xmax = 8.1, ymin = 5.4, ymax = 7.4) +
+                     limits = c(-5.7, 10.8), expand = expansion(add = 0)) +
+  scale_y_continuous(breaks = seq_along(pool_lab), labels = pool_lab,
+                     limits = c(0.5, 8.5), expand = expansion(add = 0)) +
+  coord_fixed(ratio = 1, clip = "off") +
+  labs(x = NULL, y = NULL) +
   pub_theme +
   theme(axis.title = element_blank(), panel.grid = element_blank(),
         axis.text.x = element_text(angle = 45, hjust = 1, size = 7),
-        axis.text.y = element_text(size = 7),
-        legend.position = "none", aspect.ratio = 1,
-        plot.margin = margin(1, 1, 1, 1, "mm"),
-        plot.subtitle = element_text(size = 7, hjust = 0, lineheight = 0.95))
-
-## ---- B: Fst heatmap -----------------------------------------------------
-
-fst_mat <- fread("../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_genome_fst-matrix.csv")
-fst_mat[, fst := pool_lab[seq_len(.N)]]
-setnames(fst_mat, c("fst", pool_lab[seq_len(ncol(fst_mat) - 1)]))
-
-fst_df <- fst_mat %>%
-  pivot_longer(-fst, names_to = "col", values_to = "Fst") %>%
-  mutate(fst = factor(fst, levels = pool_lab),
-         col = factor(col, levels = pool_lab)) %>%
-  filter(as.integer(fst) >= as.integer(col))
-
-## mirrored so A and B read as a pair about the shared sample axis: the lower
-## triangle is right-aligned instead of left-aligned
-fst_df <- fst_df %>%
-  mutate(r_i = as.integer(fst), c_i = as.integer(col),
-         xi = length(pool_lab) + 1 - c_i,
-         yi = length(pool_lab) + 1 - r_i)
-
-p_fst <- ggplot(fst_df, aes(x = xi, y = yi, fill = Fst)) +
-  geom_tile(width = 1, height = 1, colour = "white", linewidth = 0.3) +
-  geom_text(aes(label = sprintf("%.2f", Fst),
-                colour = text_on_pal(Fst, "davos", direction = -1)),
-            size = 2.1, show.legend = FALSE) +
-  scale_colour_identity() +
-  scale_fill_scico(palette = "davos", name = "Fst", direction = -1) +
-  ## mirrored: both axes run 4W (outer left/bottom) to 1P (inner right), so the
-  ## labels are reversed with the geometry and the sample axis sits on the
-  ## outer right edge
-  scale_x_continuous(breaks = seq_along(pool_lab), labels = rev(pool_lab),
-                     expand = expansion(add = 0.35), position = "bottom") +
-  scale_y_continuous(breaks = rev(seq_along(pool_lab)),
-                     labels = pool_lab, expand = expansion(add = 0.35),
-                     position = "right") +
-  labs(subtitle = NULL) +
-  annotation_custom(bar_grob("Fst", "davos", direction = -1,
-                   limits = range(fst_df$Fst, na.rm = TRUE)),
-                    xmin = 0.9, xmax = 2.1, ymin = 5.4, ymax = 7.4) +
-  pub_theme +
-  theme(axis.title = element_blank(), panel.grid = element_blank(),
-        axis.text.x = element_text(angle = 45, hjust = 1, size = 8),
-        axis.text.y = element_text(size = 8),
-        axis.ticks.y = element_line(linewidth = 0.2),
-        legend.position = "none", aspect.ratio = 1,
-        plot.margin = margin(1, 1, 1, 1, "mm"),
-        plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+        axis.text.y = element_blank(), axis.ticks.y = element_blank(),
+        legend.position = "none",
+        plot.margin = margin(1, 1, 1, 1, "mm"))
 
 ## ---- C: MSMC2 demographic history + genome-wide Tajima's D --------------
 
@@ -3944,6 +3934,7 @@ ld1 <- ld1[, .(chrom, start = as.integer(start), end = as.integer(end),
                mean_r2_direct = as.numeric(mean_r2_direct))]
 ld_pi <- merge(pi1, ld1, by = c("chrom", "start", "end"))
 ld_pi <- ld_pi[is.finite(pi4) & is.finite(mean_r2_direct)]
+ld_pi[, one_minus_r2 := 1 - mean_r2_direct]
 
 corr_sub <- function(st, n) {
   if (is.null(st)) return(sprintf("n = %d windows", n))
@@ -3964,20 +3955,20 @@ hex_bw <- function(x, y, n = hex_bins) {
 p_ld <- if (nrow(ld_pi) < 50) {
   ggplot() + theme_void()
 } else {
-  ld_pi_filt <- ld_pi[mean_r2_direct > 0.3 & mean_r2_direct < 0.65]
-  e_stats <- tryCatch(rventures::corr_ci_autocorr(ld_pi_filt$mean_r2_direct,
+  ld_pi_filt <- ld_pi[one_minus_r2 > 0.35 & one_minus_r2 < 0.70]
+  e_stats <- tryCatch(rventures::corr_ci_autocorr(ld_pi_filt$one_minus_r2,
                                                   ld_pi_filt$pi4),
                       error = function(e) {
                         cat("corr_ci_autocorr failed:", conditionMessage(e), "\n")
                         NULL
                       })
-  ggplot(ld_pi, aes(x = mean_r2_direct, y = pi4)) +
-    geom_hex(binwidth = hex_bw(ld_pi$mean_r2_direct, ld_pi$pi4)) +
+  ggplot(ld_pi, aes(x = one_minus_r2, y = pi4)) +
+    geom_hex(binwidth = hex_bw(ld_pi$one_minus_r2, ld_pi$pi4)) +
     geom_smooth(data = ld_pi_filt, method = "lm", colour = "grey35",
                 linewidth = 0.4, formula = y ~ x) +
-    ggforce::facet_zoom(xlim = c(0.3, 0.65), zoom.size = 2) +
+    ggforce::facet_zoom(xlim = c(0.35, 0.70), zoom.size = 2) +
     scale_y_continuous(breaks = c(0, 0.05, 0.10)) +
-    labs(x = "Mean LD r\u00b2 (pool 1P)", y = expression(pi[4]~"(pool 1P)"),
+    labs(x = "1 - mean LD r\u00b2 (pool 1P)", y = expression(pi[4]~"(pool 1P)"),
          subtitle = corr_sub(e_stats, nrow(ld_pi_filt))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
@@ -4041,30 +4032,6 @@ piNpiS_genes[, piNpiS := piN / piS]
 piNpiS_genes <- piNpiS_genes[is.finite(piN) & is.finite(piS) & piS > 0 &
                                is.finite(piNpiS)]
 piNpiS_genes <- piNpiS_genes[piNpiS > 0]
-
-## ---- F: per-gene Tajima's D in pool 1P (four-fold) ------------------------
-
-gd_f <- "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_genes_diversity.csv"
-gd <- fread(gd_f)
-td_col <- grep("tajimas_d$", names(gd), value = TRUE)[1]
-td_gene <- gd[[td_col]]
-td_gene <- td_gene[is.finite(td_gene)]
-
-p_tajd <- ggplot(data.table(td = td_gene), aes(x = td)) +
-  geom_density(fill = col_pink, alpha = 0.35, colour = col_pink, linewidth = 0.4) +
-  geom_vline(xintercept = 0, linetype = 2, colour = "grey45", linewidth = 0.3) +
-  geom_vline(xintercept = td1, colour = "grey20", linewidth = 0.35) +
-  annotate("segment", x = -2.35, xend = td1, y = 0.34, yend = 0.37,
-           colour = "grey30", linewidth = 0.25,
-           arrow = arrow(length = unit(1.2, "mm"), type = "closed")) +
-  annotate("text", x = -3.05, y = 0.29, label = "genome-wide\n4-fold D",
-           size = 2.0, colour = "grey25", hjust = 0.5, vjust = 0) +
-  labs(x = "Tajima's D per gene\n(pool 1P, 4-fold sites)", y = "density",
-       subtitle = bquote(n == .(format(length(td_gene), big.mark = ",")) ~ "genes")) +
-  pub_theme +
-  theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-        aspect.ratio = 1,
-        plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95))
 
 ## ---- G: per-window Tajima's D vs CDS density (500 kb windows) -----------
 
@@ -4145,42 +4112,28 @@ p_pinpis_expr <- ggplot(pinpis_expr, aes(x = mean_exp, y = piNpiS)) +
 
 draw_figure3 <- function() {
   grid.newpage()
-  ## 3 x 3 panel grid with thin spacer rows: AAABBB / CCDDEE / FFGGHH
+  ## 3 x 3 panel grid with thin spacer rows: AAA / BCD / EEG
   pushViewport(viewport(layout = grid.layout(
-    5, 6, heights = unit(c(0.36, 0.02, 0.30, 0.02, 0.30), "npc"),
-    widths = unit(rep(1/6, 6), "npc"))))
+    5, 3, heights = unit(c(0.36, 0.02, 0.30, 0.02, 0.30), "npc"),
+    widths = unit(rep(1/3, 3), "npc"))))
 
-  print(p_pi4,  vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
-  print(p_fst,  vp = viewport(layout.pos.row = 1, layout.pos.col = 4:6))
+  print(p_heat, vp = viewport(layout.pos.row = 1, layout.pos.col = 1:3))
 
-  d_w <- 0.29
-  e_w <- 1 - 1/3 - d_w
-  pushViewport(viewport(layout.pos.row = 3, layout.pos.col = 1:6))
-  pushViewport(viewport(layout = grid.layout(
-    1, 3, widths = unit(c(1/3, d_w, e_w), "npc"))))
-  print(p_msmc, vp = viewport(layout.pos.row = 1, layout.pos.col = 1))
-  print(p_ld,   vp = viewport(layout.pos.row = 1, layout.pos.col = 2))
-  print(p_cds,  vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
-  popViewport(2)
+  print(p_ld, vp = viewport(layout.pos.row = 3, layout.pos.col = 1))
+  print(p_cds, vp = viewport(layout.pos.row = 3, layout.pos.col = 2))
+  print(p_tajd_cds, vp = viewport(layout.pos.row = 3, layout.pos.col = 3))
 
-  pushViewport(viewport(layout.pos.row = 5, layout.pos.col = 1:6))
-  pushViewport(viewport(layout = grid.layout(
-    1, 3, widths = unit(c(1/3, d_w, e_w), "npc"))))
-  print(p_tajd, vp = viewport(layout.pos.row = 1, layout.pos.col = 1))
-  print(p_tajd_cds, vp = viewport(layout.pos.row = 1, layout.pos.col = 2))
-  print(p_pinpis_expr, vp = viewport(layout.pos.row = 1, layout.pos.col = 3))
-  popViewport(2)
+  print(p_msmc, vp = viewport(layout.pos.row = 5, layout.pos.col = 1:2))
+  print(p_pinpis_expr, vp = viewport(layout.pos.row = 5, layout.pos.col = 3))
 
   tag2 <- function(lbl, x, y) grid.text(lbl, x = x, y = y, just = c("left", "top"),
                                         gp = gpar(fontsize = 9, fontface = "bold"))
-  tag2("A", unit(1, "mm"),                    unit(1, "npc") - unit(1, "mm"))
-  tag2("B", unit(0.5, "npc") + unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
-  tag2("C", unit(1, "mm"),                    unit(0.62, "npc") - unit(1, "mm"))
-  tag2("D", unit(1/3, "npc") + unit(1, "mm"), unit(0.62, "npc") - unit(1, "mm"))
-  tag2("E", unit(1/3 + d_w, "npc") + unit(1, "mm"), unit(0.62, "npc") - unit(1, "mm"))
-  tag2("F", unit(1, "mm"),                    unit(0.30, "npc") - unit(1, "mm"))
-  tag2("G", unit(1/3, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
-  tag2("H", unit(1/3 + d_w, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
+  tag2("A", unit(1, "mm"), unit(1, "npc") - unit(1, "mm"))
+  tag2("B", unit(1, "mm"),                 unit(0.62, "npc") - unit(1, "mm"))
+  tag2("C", unit(1/3, "npc") + unit(1, "mm"), unit(0.62, "npc") - unit(1, "mm"))
+  tag2("D", unit(2/3, "npc") + unit(1, "mm"), unit(0.62, "npc") - unit(1, "mm"))
+  tag2("E", unit(1, "mm"),                 unit(0.30, "npc") - unit(1, "mm"))
+  tag2("G", unit(2/3, "npc") + unit(1, "mm"), unit(0.30, "npc") - unit(1, "mm"))
   popViewport()
 }
 
