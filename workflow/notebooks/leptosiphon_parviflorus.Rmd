@@ -1836,12 +1836,13 @@ make_syn_plot <- function(ids, flips = character(0)) {
   sd <- as.data.frame(p$data$seqs)
   seq_text <- data.frame(
     x = (sd$seqs.x + sd$seqs.xend) / 2,
-    y = sd$seqs.y,
+    y = sd$seqs.y + ifelse(sd$seqs.bin_id == species_order[1], 0.16, -0.16),
+    vjust = ifelse(sd$seqs.bin_id == species_order[1], 0, 1),
     label = sd$seqs.chr_label
   )
   p <- p + geom_text(data = seq_text,
-                     aes(x = x, y = y, label = label),
-                     colour = "white", size = 2.3, fontface = "bold")
+                     aes(x = x, y = y, label = label, vjust = vjust),
+                     colour = "black", size = 2.3, fontface = "bold")
   pink25_id <- paste0(pink_prefix, "25")
   if (pink25_id %in% ids) {
     s25 <- sd[sd$seqs.seq_id == pink25_id, ]
