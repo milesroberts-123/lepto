@@ -3824,7 +3824,12 @@ for (k in 2:n_ord) {
   stair_x <- c(stair_x, k - 0.5, k + 0.5)
   stair_y <- c(stair_y, n_ord + 0.5 - k, n_ord + 0.5 - k)
 }
-stair_df <- data.frame(x = stair_x, y = stair_y)
+stair_lo <- data.frame(x = stair_x, y = stair_y, grp = "lower")
+## reflect across the matrix diagonal (y = n_ord + 1 - x) to enclose the
+## diagonal cells on their top/right edges as well
+stair_hi <- data.frame(x = n_ord + 1 - stair_y,
+                       y = n_ord + 1 - stair_x, grp = "upper")
+stair_df <- rbind(stair_lo, stair_hi)
 
 tree_fst_grob <- grid.grabExpr(gridGraphics::grid.echo(function() {
   par(mar = c(0, 0, 0, 0), xpd = NA, bg = NA)
@@ -3840,7 +3845,8 @@ p_heat <- ggplot(heat_df, aes(x = x, y = y)) +
             colour = "white", linewidth = 0.3) +
   geom_text(aes(label = label, colour = text_col), size = 2.0,
             show.legend = FALSE) +
-  geom_path(data = stair_df, aes(x = x, y = y), inherit.aes = FALSE,
+  geom_path(data = stair_df, aes(x = x, y = y, group = grp),
+            inherit.aes = FALSE,
             colour = "black", linewidth = 0.8,
             linejoin = "mitre", lineend = "square") +
   scale_fill_identity() +
