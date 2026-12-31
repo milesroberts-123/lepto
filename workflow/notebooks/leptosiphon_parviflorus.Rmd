@@ -3809,6 +3809,7 @@ diag(fst_wide) <- 0
 ## NJ tree on Fst; use the actual plot tip order for the heatmap row/column
 ## order so tree tips line up with rows.
 nj_fst <- ape::nj(as.dist(fst_wide))
+nj_fst <- ape::root(nj_fst, outgroup = c("1P", "1W"), resolve.root = TRUE)
 nj_fst <- ape::rotateConstr(nj_fst, rev(pool_lab))
 tr_vis <- ape::reorder.phylo(nj_fst, order = "cladewise")
 tree_row_ord <- rev(nj_fst$tip.label[
