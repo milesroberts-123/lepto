@@ -3777,7 +3777,8 @@ heat_df[, value := fcase(
 
 pal_cols <- function(v, palette, limits) {
   t <- (v - limits[1]) / diff(limits)
-  cols <- scico::scico(256, palette = palette, direction = -1)
+  ## trim the low (white) end of the reversed scico scale
+  cols <- scico::scico(256, palette = palette, direction = -1, end = 0.85)
   idx <- pmax(1L, pmin(256L, round(t * 255) + 1L))
   cols[idx]
 }
@@ -3799,7 +3800,7 @@ bar_grob <- function(name, palette, direction = 1, limits = c(0, 1)) {
   g <- ggplot(d, aes(x, y, fill = y)) + geom_tile() +
     scale_fill_scico(
       palette = palette, name = name, direction = direction,
-      limits = limits,
+      limits = limits, end = 0.85,
       guide = guide_colorbar(barwidth = unit(1.8, "mm"),
                              barheight = unit(8, "mm"),
                              title.position = "top", title.hjust = 0,
