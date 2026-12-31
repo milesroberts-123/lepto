@@ -1823,17 +1823,14 @@ flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon h
 
 make_syn_plot <- function(ids, flips = character(0)) {
   hap1_ids <- ids[str_detect(ids, "^Leptosiphon hap1__")]
-  hap2_ids <- ids[str_detect(ids, "^Leptosiphon hap2__")]
   hap1_cols <- setNames(scales::hue_pal()(length(hap1_ids)), hap1_ids)
-  seq_cols <- c(hap1_cols, setNames(rep("grey65", length(hap2_ids)), hap2_ids))
   p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
     pick_seqs(all_of(ids))
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
   p + geom_link(aes(fill = hap1_key), offset = 0.15, alpha = 0.5, colour = NA) +
-    geom_seq(aes(colour = seq_id), linewidth = 1.2) +
+    geom_seq() +
     geom_bin_label() + geom_seq_label(aes(label = chr_label)) +
-    scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none") +
-    scale_colour_manual(values = seq_cols, guide = "none")
+    scale_fill_manual(values = hap1_cols, na.value = "grey65", guide = "none")
 }
 
 # 9. Full hap1/hap2 synteny (Linanthus dropped)
