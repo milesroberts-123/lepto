@@ -1823,7 +1823,7 @@ flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon h
 
 make_syn_plot <- function(ids, flips = character(0)) {
   hap1_ids <- ids[str_detect(ids, "^Leptosiphon hap1__")]
-  hap1_cols <- setNames(scales::hue_pal()(length(hap1_ids)), hap1_ids)
+  hap1_cols <- setNames(scico::scico(length(hap1_ids), palette = "hawaii"), hap1_ids)
   p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
     pick_seqs(all_of(ids))
   if (length(flips) > 0) p <- p |> flip_seqs(all_of(flips))
