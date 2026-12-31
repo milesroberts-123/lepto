@@ -4024,7 +4024,8 @@ p_ld <- if (nrow(ld_pi) < 50) {
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
           zoom = element_rect(fill = alpha(col_pink, 0.15), colour = col_pink,
                               linewidth = 0.35),
-          plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+          plot.title.position = "panel",
+          plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95))
 }
 
 ## ---- E: pool-1P pi4 vs CDS density (500 kb windows) -----------------------
@@ -4053,7 +4054,8 @@ p_cds <- if (nrow(cds_pi1) < 50) {
          subtitle = corr_sub(e_stats_cds, nrow(cds_pi1))) +
     pub_theme +
     theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-          plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+          plot.title.position = "panel",
+          plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95))
 }
 
 ## ---- F: per-gene piN/piS in pool 1P -------------------------------------
@@ -4101,7 +4103,8 @@ p_tajd_cds <- ggplot(td_cds, aes(x = cds_density, y = tajima_d)) +
        subtitle = corr_sub(e_stats_td, nrow(td_cds))) +
   pub_theme +
   theme(axis.text = element_text(size = 8), axis.title = element_text(size = 8),
-        plot.subtitle = element_text(size = 8, hjust = 0, lineheight = 0.95))
+        plot.title.position = "panel",
+        plot.subtitle = element_text(size = 8, hjust = 0.5, lineheight = 0.95))
 
 ## Shared hexbin fill scale/legend for panels D, E, and G. Compute the
 ## maximum bin count from the built layers so all three panels use the same
