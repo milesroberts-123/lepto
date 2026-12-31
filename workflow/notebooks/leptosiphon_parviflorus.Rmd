@@ -1806,13 +1806,14 @@ link_tbl <- syn$blocks |>
 
 # 8. Scaffold selection/reordering and manual flips (seq_id strings)
 picked <- list(
-  "Leptosiphon hap2" = c("1", "2", "3"),
-  "Leptosiphon hap1" = c("25")
+  "Leptosiphon hap2" = as.character(c(1, 4, 2, 6, 7, 5, 15, 17, 10, 9, 11, 12, 13, 14, 16, 18)),
+  "Leptosiphon hap1" = as.character(c(1, 6, 10, 14, 13, 12, 2, 3, 16, 17, 11, 4, 5, 7, 8, 9, 15, 18))
 )
 picked_ids <- unlist(lapply(names(picked), function(sp) {
   paste(sp, picked[[sp]], sep = "__")
 }), use.names = FALSE)
-flip_scaffolds <- character(0)   # e.g. c("Leptosiphon hap2__2")
+
+flip_scaffolds <- c("Leptosiphon hap2__1", "Leptosiphon hap2__4", "Leptosiphon hap2__17", "Leptosiphon hap1__6")   # e.g. c("Leptosiphon hap2__2")
 
 make_syn_plot <- function(ids, flips = character(0)) {
   p <- gggenomes(seqs = seq_tbl, links = link_tbl) |>
@@ -1829,7 +1830,7 @@ ggsave(paste0("../../results/by-date/", today, "/synenty_all.pdf"),
 
 # 10. Subset to selected scaffolds, in picked order, with optional flips
 p_syn_sub <- make_syn_plot(picked_ids, flip_scaffolds)
-ggsave(paste0("../../results/by-date/", today, "/synenty_hap1_scaffold_25.pdf"),
+ggsave(paste0("../../results/by-date/", today, "/synenty_flipped.pdf"),
        p_syn_sub, width = 14, height = 5)
 ```
 
