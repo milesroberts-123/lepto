@@ -814,6 +814,49 @@ dev.off()
 
 ```
 
+# divergence time: pools 1P and 1W in fixed windows
+
+```{r divergence_time}
+
+## match the grenedalf interval window size: 50000, 100000, or 500000
+tau_wlen <- 50000
+
+dxy_file <- sprintf(
+  "../results/vg/hap2_vs_hap1/fst/four/grenedalf_results_interval_w%d_s0_pi-between.csv",
+  tau_wlen)
+pi_1p_file <- sprintf(
+  "../results/vg/hap2_vs_hap1/1/diversity/four/grenedalf_results_interval_w%d_s0_diversity.csv",
+  tau_wlen)
+pi_1w_file <- sprintf(
+  "../results/vg/hap2_vs_hap1/2/diversity/four/grenedalf_results_interval_w%d_s0_diversity.csv",
+  tau_wlen)
+
+dxy_1p_1w <- fread(dxy_file)[, .(
+  chrom, start, end,
+  dxy4 = `1:2.pi-between`
+)]
+
+pi4_1p <- fread(pi_1p_file)[, .(
+  chrom, start, end,
+  pi4_1p = `1.theta_pi`
+)]
+
+pi4_1w <- fread(pi_1w_file)[, .(
+  chrom, start, end,
+  pi4_1w = `2.theta_pi`
+)]
+
+div_time <- merge(dxy_1p_1w, pi4_1p, by = c("chrom", "start", "end")) |>
+  merge(pi4_1w, by = c("chrom", "start", "end")) |>
+  as.data.table()
+
+## pi_anc: mean of 1P and 1W within-window pi4; replace with one lineage if preferred
+div_time[, pi_anc := (pi4_1p + pi4_1w) / 2]
+mu <- 7e-9
+div_time[, tau := (dxy4 - pi_anc) / (2 * mu)]
+
+```
+
 # differentiation matrix
 
 ```{r}
