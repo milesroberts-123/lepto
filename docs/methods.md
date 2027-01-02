@@ -175,7 +175,9 @@ same filtered panel VCF used by freqk, with indels retained.
 We generated fixed, non-overlapping windows across every scaffold with bedtools
 (2.31.1; `makewindows`) at 50 kb, 100 kb and 500 kb and computed the number of
 merged CDS bases per window with `bedtools coverage`, giving the CDS-density
-covariate used in the linked-selection analysis.
+covariate used in the linked-selection analysis. For the same windows we also
+computed the GC percentage over non-N bases from `hap1.fasta` (`genome_gc_all`,
+output `results/genome_windows/gc_windows_w{wlen}.tsv`).
 
 ## Linkage disequilibrium (`ldx_all`)
 

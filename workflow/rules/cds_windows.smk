@@ -55,3 +55,23 @@ rule cds_windows_windows:
             | awk -v OFS='\\t' '{{print $1, $2, $3, $5}}' > {output}
         rm {output}.genome
         """
+
+
+rule genome_windows_gc:
+    input:
+        fasta=config["cds_windows_fasta"],
+        windows="results/cds_windows/cds_windows_w{wlen}.bed"
+    output:
+        "results/genome_windows/gc_windows_w{wlen}.tsv"
+    conda: "../envs/gc_windows.yaml"
+    benchmark:
+        "benchmarks/genome_windows/genome_windows_gc_w{wlen}.bench"
+    shell:
+        """
+        mkdir -p results/genome_windows
+        python scripts/window_gc.py \
+            --fasta {input.fasta} \
+            --windows {input.windows} \
+            --output {output} \
+            --chrom-prefix hap1_
+        """
