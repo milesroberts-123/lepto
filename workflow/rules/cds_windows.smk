@@ -60,7 +60,7 @@ rule cds_windows_windows:
 rule genome_windows_gc:
     input:
         fasta=config["cds_windows_fasta"],
-        windows="results/cds_windows/cds_windows_w{wlen}.bed"
+        fai="results/cds_windows/assembly.fai"
     output:
         "results/genome_windows/gc_windows_w{wlen}.tsv"
     conda: "../envs/gc_windows.yaml"
@@ -71,7 +71,8 @@ rule genome_windows_gc:
         mkdir -p results/genome_windows
         python scripts/window_gc.py \
             --fasta {input.fasta} \
-            --windows {input.windows} \
+            --fai {input.fai} \
+            --wlen {wildcards.wlen} \
             --output {output} \
             --chrom-prefix hap1_
         """
