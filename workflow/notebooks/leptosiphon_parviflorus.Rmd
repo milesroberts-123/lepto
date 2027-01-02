@@ -4344,10 +4344,10 @@ p_partial <- if (nrow(ls_adj) < 50) {
 } else {
   rventures::plot_partial_regression(
     mod_adj, primary = "cds_density",
-    xlab = "CDS density (adjusted for LD, GC, depth)",
+    xlab = "CDS density\n(adjusted for LD, GC, depth)",
     ylab = expression(pi[4]~"residuals"),
     ci = ci_2se, ci_colour = "grey55",
-    colour = "grey35", linewidth = 0.4, point_alpha = 0.2
+    colour = "grey35", linewidth = 0.4, point_alpha = 0.1
   ) +
     labs(subtitle = sprintf("\u03b2 = %.3f \u00b1 %.3f (2 SE)",
                             coef_adj[1], 2 * coef_adj[2])) +
